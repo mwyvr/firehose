@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mmcdole/gofeed"
 	"github.com/mwyvr/firehose"
@@ -47,6 +48,13 @@ func TestRelativeItemLink(t *testing.T) {
 	}
 	if !strings.Contains(items[0].BodyHTML, `href="https://feed.example/posts/two"`) {
 		t.Errorf("body = %q", items[0].BodyHTML)
+	}
+}
+
+func TestSnippetCutsOnCharacterBoundary(t *testing.T) {
+	got := snippet([]byte("x" + strings.Repeat("é", snippetLen)))
+	if !utf8.ValidString(got) || !strings.HasSuffix(got, "é\u2026") {
+		t.Errorf("bad cut: %q", got[len(got)-8:])
 	}
 }
 

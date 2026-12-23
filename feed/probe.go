@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mmcdole/gofeed"
 	"github.com/mwyvr/firehose"
@@ -142,7 +143,11 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 func snippet(body []byte) string {
 	s := strings.TrimSpace(string(body))
 	if len(s) > snippetLen {
-		s = s[:snippetLen] + "\u2026"
+		cut := snippetLen
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut-- // never end inside a multi-byte character
+		}
+		s = s[:cut] + "\u2026"
 	}
 	return s
 }
