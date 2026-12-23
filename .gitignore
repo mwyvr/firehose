@@ -2,3 +2,6 @@
 .env
 bin/
 build/
+
+#mac
+.DS_Store
