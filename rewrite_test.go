@@ -24,3 +24,16 @@ func TestRewriteHost(t *testing.T) {
 		t.Errorf("nil rules must be identity: %q", got)
 	}
 }
+
+// Overlapping keys must not depend on map iteration order.
+func TestRewriteHostMostSpecificWins(t *testing.T) {
+	rules := map[string]string{"wrong.example": "apex.example", "sub.wrong.example": "sub.example"}
+	for range 100 {
+		if got := RewriteHost("https://a.sub.wrong.example:8443/x", rules); got != "https://sub.example:8443/x" {
+			t.Fatalf("specific key: got %q", got)
+		}
+		if got := RewriteHost("https://www.wrong.example/x", rules); got != "https://apex.example/x" {
+			t.Fatalf("apex key: got %q", got)
+		}
+	}
+}
