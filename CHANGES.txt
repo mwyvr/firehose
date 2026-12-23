@@ -1,3 +1,18 @@
+## v0.2.7:
+
+fix: feeds that permanently redirect keep their cache
+
+- Moved feeds no longer deleted and refetched every run. Health
+  page shows the new address; history is retained even after updating config.
+- Listing both a feed's old and new address no longer fails the run.
+- Relative item links resolve against the feed, not the firehose host.
+- rewrite_host: the most specific matching rule wins.
+- check rejects trailing arguments instead of ignoring them.
+- test: error previews no longer cut a character in half; relative links
+  are shown resolved.
+
+Note:  cache rebuilds on first run after update.
+
 ## v0.2.6:
 
 govulncheck: GO-2026-6866, upgrade golang.org/x/net to v0.62.0,
