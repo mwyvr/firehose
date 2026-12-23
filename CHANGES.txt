@@ -1,3 +1,8 @@
+## v0.2.6:
+
+govulncheck: GO-2026-6866, upgrade golang.org/x/net to v0.62.0,
+addresses a parsing performance issue related to stray end tags.
+
 ## v0.2.5:
 
 fix: relative fixture dates — pipeline tests no longer expire
