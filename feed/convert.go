@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"net/url"
 	"strings"
 	"time"
 
@@ -48,13 +49,13 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, entry *gofeed.Item, now, cuto
 	}
 
 	raw, summaryRaw, fullContent := selectBody(entry)
-	base := entry.Link
+	link := firehose.RewriteHost(absoluteLink(entry.Link, fetchURL(fd)), fd.RewriteHost)
+	base := link
 	if base == "" {
-		base = fd.URL
+		base = fetchURL(fd)
 	}
 	clean, summary, words := f.renderVoice(raw, summaryRaw, base, strip)
 
-	link := firehose.RewriteHost(entry.Link, fd.RewriteHost)
 	if skipByFilters(fd, entry.Title, clean, summary, link) {
 		return nil
 	}
@@ -74,6 +75,21 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, entry *gofeed.Item, now, cuto
 		WordCount:   words,
 		FetchedAt:   now.UTC(),
 	}
+}
+
+// absoluteLink resolves a relative item link against the feed's URL; left
+// alone it would point at the site firehose publishes to. Absolute and
+// unparseable links, and links in local feeds, pass through.
+func absoluteLink(link, feedURL string) string {
+	u, err := url.Parse(link)
+	if link == "" || err != nil || u.IsAbs() {
+		return link
+	}
+	base, err := url.Parse(feedURL)
+	if err != nil || base.Host == "" {
+		return link
+	}
+	return base.ResolveReference(u).String()
 }
 
 // selectBody applies the body precedence: content:encoded (full) over

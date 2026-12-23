@@ -1,0 +1,64 @@
+package feed
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mmcdole/gofeed"
+	"github.com/mwyvr/firehose"
+)
+
+func TestAbsoluteLink(t *testing.T) {
+	const feedURL = "https://feed.example/dir/feed.xml"
+	cases := []struct{ link, feedURL, want string }{
+		{"/posts/one", feedURL, "https://feed.example/posts/one"},
+		{"one", feedURL, "https://feed.example/dir/one"},
+		{"?p=1", feedURL, "https://feed.example/dir/feed.xml?p=1"},
+		{"//cdn.example/x", feedURL, "https://cdn.example/x"},
+		{"https://other.example/x", feedURL, "https://other.example/x"},
+		{"", feedURL, ""},
+		{"http://bad host/", feedURL, "http://bad host/"},
+		{"/posts/one", "file:///tmp/feed.xml", "/posts/one"},
+	}
+	for _, tc := range cases {
+		if got := absoluteLink(tc.link, tc.feedURL); got != tc.want {
+			t.Errorf("absoluteLink(%q, %q) = %q, want %q", tc.link, tc.feedURL, got, tc.want)
+		}
+	}
+}
+
+// A relative item link is absolutized against the address the feed was fetched
+// from, and so are the body links under it.
+func TestRelativeItemLink(t *testing.T) {
+	now := time.Now()
+	parsed := &gofeed.Feed{Items: []*gofeed.Item{{
+		GUID: "1", Title: "One", Link: "/posts/one", PublishedParsed: &now,
+		Description: `<p><a href="two">next</a></p>`,
+	}}}
+	f := NewFetcher(testConfig(), nil, nil)
+	fd := &firehose.Feed{URL: "https://old.example/feed.xml", CanonicalURL: "https://feed.example/feed.xml"}
+	items := f.convert(fd, parsed, now, nil)
+	if len(items) != 1 {
+		t.Fatalf("want 1 item, got %d", len(items))
+	}
+	if items[0].URL != "https://feed.example/posts/one" {
+		t.Errorf("item url = %q", items[0].URL)
+	}
+	if !strings.Contains(items[0].BodyHTML, `href="https://feed.example/posts/two"`) {
+		t.Errorf("body = %q", items[0].BodyHTML)
+	}
+}
+
+// firehose test must report what a fetch would store.
+func TestProbeRelativeItemLink(t *testing.T) {
+	body := `<rss version="2.0"><channel><title>T</title><item><title>One</title><link>/posts/one</link>
+<description>&lt;img src="pic.png"&gt;</description></item></channel></rss>`
+	p := &Probe{}
+	if _, err := analyzeProbeBody(p, []byte(body), "https://feed.example/feed.xml", ""); err != nil {
+		t.Fatal(err)
+	}
+	if p.First.Link != "https://feed.example/posts/one" || p.First.LeadImage != "https://feed.example/posts/pic.png" {
+		t.Errorf("link %q, lead image %q", p.First.Link, p.First.LeadImage)
+	}
+}

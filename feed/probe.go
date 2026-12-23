@@ -184,7 +184,8 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 		if raw == "" {
 			raw = it.Description
 		}
-		base := it.Link
+		link := absoluteLink(it.Link, feedURL)
+		base := link
 		if base == "" {
 			base = feedURL
 		}
@@ -193,7 +194,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 		published, tier := resolvePublished(it, loc)
 		p.First = &ProbeItem{
 			Title:         it.Title,
-			Link:          it.Link,
+			Link:          link,
 			GUID:          it.GUID,
 			Published:     published,
 			PublishedTier: tier,
