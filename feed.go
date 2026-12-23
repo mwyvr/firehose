@@ -14,7 +14,11 @@ import (
 // invariant is what makes rowid reuse safe; see the schema.)
 type Feed struct {
 	ID  int64  // cache primary key
-	URL string // canonical URL; updated in place when a 301 is followed
+	URL string // identity: the URL as configured, never rewritten
+
+	// CanonicalURL is where a permanent (301/308) redirect led; empty when
+	// there is none. Fetches go there; sync and config joins use URL.
+	CanonicalURL string
 
 	// Title is the feed's self-reported title. A config Title override wins
 	// when the feed's own title is garbage ("Untitled Feed", a bare domain).
@@ -73,7 +77,7 @@ type FeedFilter struct {
 // FeedUpdate carries mutable fetch/health state written back after a fetch.
 // Pointer fields left nil are unchanged.
 type FeedUpdate struct {
-	URL          *string // set when a 301 redirect is persisted
+	CanonicalURL *string // redirect target to remember; "" forgets it
 	Title        *string
 	ETag         *string
 	LastModified *string

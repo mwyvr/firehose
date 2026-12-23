@@ -264,3 +264,67 @@ func TestSyncFeedsFlipFlop(t *testing.T) {
 		t.Fatalf("after flip-flop want exactly [%s], got %v", orig, got)
 	}
 }
+
+// TestMigrateAddsCanonicalURL opens a database that predates migration 0002.
+func TestMigrateAddsCanonicalURL(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "cache.db")
+	feeds := []*firehose.Feed{{URL: "https://a.example/feed", Title: "A"}}
+
+	db := sqlite.NewDB(path, time.UTC)
+	if err := db.Open(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := sqlite.NewFeedService(db).SyncFeeds(ctx, feeds); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`ALTER TABLE feed DROP COLUMN canonical_url`,
+		`DELETE FROM schema_migrations WHERE name = '0002_canonical_url.sql'`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+
+	db = sqlite.NewDB(path, time.UTC)
+	if err := db.Open(ctx); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+	f, err := sqlite.NewFeedService(db).FindFeedByURL(ctx, feeds[0].URL)
+	if err != nil || f.Title != "A" || f.CanonicalURL != "" {
+		t.Errorf("after migration: %+v, %v", f, err)
+	}
+}
+
+// Two feeds that moved to one address, replaced in the config by that address:
+// the oldest row takes it, every time.
+func TestSyncFeedsSharedRedirectTarget(t *testing.T) {
+	ctx := context.Background()
+	const target = "https://new.example/feed"
+	for range 50 {
+		fs := sqlite.NewFeedService(newTestDB(t))
+		if err := fs.SyncFeeds(ctx, []*firehose.Feed{{URL: "https://b.example/feed"}, {URL: "https://a.example/feed"}}); err != nil {
+			t.Fatal(err)
+		}
+		oldest, err := fs.FindFeedByURL(ctx, "https://b.example/feed")
+		if err != nil {
+			t.Fatal(err)
+		}
+		both, _, _ := fs.FindFeeds(ctx, firehose.FeedFilter{})
+		for _, f := range both {
+			if _, err := fs.UpdateFeed(ctx, f.ID, firehose.FeedUpdate{CanonicalURL: strptr(target)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := fs.SyncFeeds(ctx, []*firehose.Feed{{URL: target}}); err != nil {
+			t.Fatal(err)
+		}
+		left, _, _ := fs.FindFeeds(ctx, firehose.FeedFilter{})
+		if len(left) != 1 || left[0].ID != oldest.ID || left[0].URL != target {
+			t.Fatalf("want only feed %d at the target, got %+v", oldest.ID, left)
+		}
+	}
+}

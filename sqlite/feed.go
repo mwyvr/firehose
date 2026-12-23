@@ -52,7 +52,7 @@ func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter)
 	// Category filter is applied in Go after decode, since it is a joined TEXT
 	// column; feed counts are tiny so this is fine.
 
-	q := `SELECT id, url, title, categories, etag, last_modified,
+	q := `SELECT id, url, canonical_url, title, categories, etag, last_modified,
 	             fail_count, last_status, last_success, last_fetched, next_earliest
 	      FROM feed`
 	if len(where) > 0 {
@@ -101,7 +101,8 @@ func (s *FeedService) FindFeedByURL(ctx context.Context, url string) (*firehose.
 // SyncFeeds reconciles the configured feed set into the cache: inserts new
 // feeds, updates categories/config on existing ones (matched by URL), and
 // deletes feeds no longer configured (cascading their items). Fetch-state
-// columns on existing feeds are preserved.
+// columns on existing feeds are preserved, including when the config is
+// updated to the address a feed redirected to.
 func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -109,19 +110,21 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Existing URLs currently in the cache.
-	existing := map[string]bool{}
-	rows, err := tx.QueryContext(ctx, `SELECT url FROM feed`)
+	// Existing feeds currently in the cache: URL -> remembered redirect target.
+	existing := map[string]string{}
+	var stored []string // the same URLs, oldest row first
+	rows, err := tx.QueryContext(ctx, `SELECT url, canonical_url FROM feed ORDER BY id`)
 	if err != nil {
 		return firehose.Errorf(firehose.EINTERNAL, "sqlite: read existing feeds: %v", err)
 	}
 	for rows.Next() {
-		var u string
-		if err := rows.Scan(&u); err != nil {
+		var u, canonical string
+		if err := rows.Scan(&u, &canonical); err != nil {
 			_ = rows.Close()
 			return firehose.Errorf(firehose.EINTERNAL, "sqlite: scan existing url: %v", err)
 		}
-		existing[u] = true
+		existing[u] = canonical
+		stored = append(stored, u)
 	}
 	_ = rows.Close()
 	if err := rows.Err(); err != nil {
@@ -131,8 +134,31 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 	configured := map[string]bool{}
 	for _, f := range feeds {
 		configured[f.URL] = true
+	}
+
+	// A config updated to a feed's redirect target is the same feed at its new
+	// address: rename the row so its items and fetch state carry over. When
+	// several feeds moved to one address, the oldest row takes it.
+	for _, old := range stored {
+		canonical := existing[old]
+		if configured[old] || !configured[canonical] {
+			continue
+		}
+		if _, taken := existing[canonical]; taken {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE feed SET url = ?, canonical_url = '' WHERE url = ?`, canonical, old,
+		); err != nil {
+			return firehose.Errorf(firehose.EINTERNAL, "sqlite: rename feed %s: %v", old, err)
+		}
+		delete(existing, old)
+		existing[canonical] = ""
+	}
+
+	for _, f := range feeds {
 		cats := strings.Join(f.Categories, categorySep)
-		if existing[f.URL] {
+		if _, ok := existing[f.URL]; ok {
 			// Update only config-derived columns; preserve fetch state. Title
 			// is overwritten only when config provides an override — an empty
 			// config title must not erase the feed's self-reported title
@@ -183,9 +209,9 @@ func (s *FeedService) UpdateFeed(ctx context.Context, id int64, upd firehose.Fee
 		set  []string
 		args []any
 	)
-	if upd.URL != nil {
-		set = append(set, "url = ?")
-		args = append(args, *upd.URL)
+	if upd.CanonicalURL != nil {
+		set = append(set, "canonical_url = ?")
+		args = append(args, *upd.CanonicalURL)
 	}
 	if upd.Title != nil {
 		set = append(set, "title = ?")
@@ -257,7 +283,7 @@ func (s *FeedService) scanFeed(rows *sql.Rows) (*firehose.Feed, error) {
 		nextEarliest sql.NullTime
 	)
 	if err := rows.Scan(
-		&f.ID, &f.URL, &f.Title, &cats, &f.ETag, &f.LastModified,
+		&f.ID, &f.URL, &f.CanonicalURL, &f.Title, &cats, &f.ETag, &f.LastModified,
 		&f.FailCount, &f.LastStatus, &lastSuccess, &lastFetched, &nextEarliest,
 	); err != nil {
 		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: scan feed: %v", err)

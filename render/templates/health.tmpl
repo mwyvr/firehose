@@ -37,7 +37,7 @@
 <td>{{template "cell" .LastFetched}}</td>
 <td>{{template "cell" .LastSuccess}}</td>
 <td>{{template "cell" .NextEarliest}}</td>
-<td>{{if .Moved}}moved — update config{{else if .Quiet}}quiet{{end}}</td>
+<td>{{if .MovedTo}}moved — update config to <span class="health__url">{{.MovedTo}}</span>{{else if .Quiet}}quiet{{end}}</td>
 </tr>
 {{- end}}
 </tbody>

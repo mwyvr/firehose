@@ -35,7 +35,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 		return f.fetchLocal(fd)
 	}
 
-	defer f.lockHost(fd.URL)()
+	defer f.lockHost(fetchURL(fd))()
 
 	req, err := f.buildRequest(ctx, fd)
 	if err != nil {
@@ -64,6 +64,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 
 	case resp.StatusCode == http.StatusNotFound, resp.StatusCode == http.StatusGone:
 		res.upd = f.failure(fd, firehose.ENOTFOUND)
+		forgetRedirect(&res.upd, fd)
 		res.err = firehose.Errorf(firehose.ENOTFOUND, "HTTP %d", resp.StatusCode)
 		return res
 
@@ -95,6 +96,15 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	return res
 }
 
+// fetchURL is the address to request: the remembered redirect target when
+// there is one, else the configured URL.
+func fetchURL(fd *firehose.Feed) string {
+	if fd.CanonicalURL != "" {
+		return fd.CanonicalURL
+	}
+	return fd.URL
+}
+
 // lockHost serializes fetches per host when configured (politeness: never
 // two concurrent requests to one origin). It returns the unlock func; a
 // no-op when serialization is off or the URL is unparseable.
@@ -115,7 +125,7 @@ func (f *Fetcher) lockHost(rawURL string) func() {
 // global or per-feed User-Agent, Accept, Accept-Language, per-feed header
 // overrides.
 func buildFeedRequest(ctx context.Context, fetch firehose.FetchConfig, fd *firehose.Feed) (*http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fd.URL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fetchURL(fd), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -248,12 +258,25 @@ func (f *Fetcher) failure(fd *firehose.Feed, code string) firehose.FeedUpdate {
 	}
 }
 
-// persistRedirect stores the final URL when every redirect hop was
-// permanent.
+// persistRedirect remembers the final URL when every redirect hop was
+// permanent. The configured URL itself is never changed.
 func persistRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed, allPermanent bool, finalURL string) {
-	if allPermanent && finalURL != "" && finalURL != fd.URL {
-		upd.URL = &finalURL
+	if allPermanent && finalURL != "" && finalURL != fetchURL(fd) {
+		upd.CanonicalURL = &finalURL
 	}
+}
+
+// forgetRedirect drops a remembered target that has gone away, so the next
+// attempt starts again from the configured URL. The validators belonged to
+// the target and go with it.
+func forgetRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed) {
+	if fd.CanonicalURL == "" {
+		return
+	}
+	none := ""
+	upd.CanonicalURL = &none
+	upd.ETag = &none
+	upd.LastModified = &none
 }
 
 // backoff computes the exponential delay for the nth consecutive failure.

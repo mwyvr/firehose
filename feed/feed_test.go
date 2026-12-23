@@ -198,8 +198,8 @@ func TestPermanentRedirectPersisted(t *testing.T) {
 		t.Fatalf("run: %v", err)
 	}
 	upd := h.lastUpdate(t)
-	if upd.URL == nil || *upd.URL != srv.URL+"/new" {
-		t.Errorf("permanent redirect not persisted: %v", upd.URL)
+	if upd.CanonicalURL == nil || *upd.CanonicalURL != srv.URL+"/new" {
+		t.Errorf("permanent redirect not persisted: %v", upd.CanonicalURL)
 	}
 }
 
@@ -218,8 +218,8 @@ func TestTemporaryRedirectNotPersisted(t *testing.T) {
 	if err := h.fetcher.Run(context.Background()); err != nil {
 		t.Fatalf("run: %v", err)
 	}
-	if upd := h.lastUpdate(t); upd.URL != nil {
-		t.Errorf("temporary redirect must not persist URL: %v", *upd.URL)
+	if upd := h.lastUpdate(t); upd.CanonicalURL != nil {
+		t.Errorf("temporary redirect must not persist URL: %v", *upd.CanonicalURL)
 	}
 }
 

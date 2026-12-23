@@ -26,7 +26,7 @@ type healthRow struct {
 	Cached       int // items in the cache (within retention)
 	Erroring     bool
 	Quiet        bool
-	Moved        bool
+	MovedTo      string // redirect target, when it differs from the configured URL
 }
 
 type healthView struct {
@@ -47,10 +47,6 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 	stored, _, err := r.feeds.FindFeeds(ctx, firehose.FeedFilter{})
 	if err != nil {
 		return err
-	}
-	configured := map[string]bool{}
-	for _, fc := range r.cfg.Feeds {
-		configured[fc.URL] = true
 	}
 
 	now := r.Now()
@@ -85,7 +81,9 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 			Shown:        shown[f.ID],
 			Cached:       cached[f.ID],
 			Erroring:     f.LastStatus != "",
-			Moved:        !configured[f.URL], // stored URL diverged via 301
+		}
+		if f.CanonicalURL != f.URL {
+			row.MovedTo = f.CanonicalURL
 		}
 		if row.Title == "" {
 			row.Title = f.URL
