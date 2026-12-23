@@ -68,6 +68,9 @@ flags:
 			fmt.Println(firehose.Version)
 			return nil
 		case "check":
+			if fs.NArg() > 1 {
+				return fmt.Errorf("check takes no arguments (got %q); flags go first: firehose -config FILE check", fs.Args()[1:])
+			}
 			return runCheck(*configPath)
 		case "export":
 			return runExport(*configPath, fs.Args()[1:])
