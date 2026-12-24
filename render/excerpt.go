@@ -28,7 +28,7 @@ import (
 // (feed.Clean). Never truncate a serialized HTML string.
 func excerpt(it *firehose.Item, words int, image firehose.ExcerptImage) string {
 	src := it.SummaryHTML // excerpt source of truth: feed summary first
-	if src == "" {
+	if !hasText(truncateWords(src, words)) {
 		src = it.BodyHTML // else truncate the (sanitized) body
 	}
 	if strings.TrimSpace(src) == "" {
@@ -38,6 +38,21 @@ func excerpt(it *firehose.Item, words int, image firehose.ExcerptImage) string {
 	truncated := truncateWords(src, words)
 	out := leadImageHTML(it, image) + feed.Clean(truncated)
 	return out
+}
+
+// hasText reports whether a fragment has anything to read.
+func hasText(fragment string) bool {
+	tok := html.NewTokenizer(strings.NewReader(fragment))
+	for {
+		switch tok.Next() {
+		case html.ErrorToken:
+			return false
+		case html.TextToken:
+			if len(bytes.TrimSpace(tok.Text())) > 0 {
+				return true
+			}
+		}
+	}
 }
 
 // leadImageHTML renders the restored lead image for image == "lead".
@@ -70,6 +85,11 @@ func truncateWords(fragment string, budget int) string {
 		return strings.Join(fields, " ")
 	}
 
+	total := 0
+	for _, n := range nodes {
+		total += proseWords(n)
+	}
+
 	remaining := budget
 	var keep []*html.Node
 	for _, n := range nodes {
@@ -81,6 +101,15 @@ func truncateWords(fragment string, budget int) string {
 		}
 	}
 
+	// A cut between elements leaves no ellipsis behind; add it.
+	if total > budget {
+		for i := len(keep) - 1; i >= 0; i-- {
+			if markCut(keep[i]) {
+				break
+			}
+		}
+	}
+
 	var buf bytes.Buffer
 	for _, n := range keep {
 		if err := html.Render(&buf, n); err != nil {
@@ -88,6 +117,42 @@ func truncateWords(fragment string, budget int) string {
 		}
 	}
 	return htmlx.Rewrite(buf.String())
+}
+
+// proseWords counts the words an excerpt could show.
+func proseWords(n *html.Node) int {
+	switch {
+	case n.Type == html.TextNode:
+		return len(strings.Fields(n.Data))
+	case n.DataAtom == atom.Pre || n.DataAtom == atom.Img || n.DataAtom == atom.Figure:
+		return 0
+	}
+	total := 0
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		total += proseWords(c)
+	}
+	return total
+}
+
+// markCut ends the last text under n with an ellipsis, reporting whether
+// there was any.
+func markCut(n *html.Node) bool {
+	if n.Type == html.TextNode {
+		text := strings.TrimRightFunc(n.Data, unicode.IsSpace)
+		if text == "" {
+			return false
+		}
+		if !strings.HasSuffix(text, "\u2026") {
+			n.Data = text + "\u2026"
+		}
+		return true
+	}
+	for c := n.LastChild; c != nil; c = c.PrevSibling {
+		if markCut(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // truncateText cuts s after budget words, preserving the ORIGINAL bytes of
@@ -102,7 +167,7 @@ func truncateText(s string, budget int) (out string, used int, cut bool) {
 		if unicode.IsSpace(r) {
 			if inWord {
 				inWord = false
-				if count == budget {
+				if count == budget && strings.TrimSpace(s[i:]) != "" {
 					return s[:i] + "\u2026", budget, true
 				}
 			}

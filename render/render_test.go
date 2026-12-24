@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -577,5 +578,89 @@ func TestLinksNewTab(t *testing.T) {
 	health := readFile(t, filepath.Join(cfg2.Settings.OutputDir, "firehose.html"))
 	if !strings.Contains(health, `<base target="_blank">`) {
 		t.Error("health page must honor the option too")
+	}
+}
+
+func TestImageOnlySummary(t *testing.T) {
+	for _, summary := range []string{`<img src="https://x.example/i.jpg">`, `<p> </p>`, `<pre>x()</pre>`} {
+		it := &firehose.Item{SummaryHTML: summary, BodyHTML: "<p>real body</p>"}
+		if got := excerpt(it, 10, firehose.ExcerptImageNone); got != "<p>real body</p>" {
+			t.Errorf("%q: %q", summary, got)
+		}
+	}
+}
+
+func TestNoteCustomScheme(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Settings.NoteTemplate = "obsidian://new?name={title}&content={url}"
+	r := newRenderer(t, cfg, []*firehose.Item{fixedItem("javascript:x", true)})
+	if err := r.RenderAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	page := readFile(t, filepath.Join(cfg.Settings.OutputDir, "index.html"))
+	if !strings.Contains(page, `href="obsidian://new?name=javascript%3Ax&amp;content=https%3A%2F%2F`) {
+		t.Error("note link lost")
+	}
+}
+
+func TestSubdirectoryOutput(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Outputs[1].File = "sec/tech.html"
+	r := newRenderer(t, cfg, nil)
+	if err := r.RenderAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	page := readFile(t, filepath.Join(cfg.Settings.OutputDir, "sec/tech.html"))
+	for _, want := range []string{`href="../style.css"`, `src="../river.js"`, `href="../index.html"`, `href="../sec/tech.html" aria-current`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}
+
+func TestQuietMeansNothingNew(t *testing.T) {
+	cfg := testConfig(t)
+	r := newRenderer(t, cfg, nil)
+	now := r.Now()
+	r.items.(*mock.ItemService).ItemStatsFn = func(context.Context) ([]firehose.ItemStat, error) {
+		return []firehose.ItemStat{{FeedID: 1, Published: now.Add(-20 * 24 * time.Hour)}}, nil
+	}
+	// Fetched in full a minute ago, as a server without validators would be.
+	r.feeds.(*mock.FeedService).FindFeedsFn = func(context.Context, firehose.FeedFilter) ([]*firehose.Feed, int, error) {
+		return []*firehose.Feed{{ID: 1, URL: "https://a.example/feed", LastSuccess: now.Add(-time.Minute)}}, 1, nil
+	}
+	if err := r.RenderAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(readFile(t, filepath.Join(cfg.Settings.OutputDir, "firehose.html")), "health--quiet") {
+		t.Error("not marked quiet")
+	}
+}
+
+func TestDirectoryModeIgnoresUmask(t *testing.T) {
+	root := t.TempDir()
+	old := syscall.Umask(0o077)
+	defer syscall.Umask(old)
+	path := filepath.Join(root, "a", "b", "p.html")
+	if err := atomicWrite(path, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{filepath.Join(root, "a"), filepath.Join(root, "a", "b")} {
+		if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o755 {
+			t.Errorf("%s: %v %v", dir, fi.Mode().Perm(), err)
+		}
+	}
+}
+
+func TestEllipsisMeansCut(t *testing.T) {
+	for in, cut := range map[string]bool{
+		"<p>one two</p><p>three</p>":   true,
+		"<p>one <b>two</b> three</p>":  true,
+		"<p>one two\n</p>":             false,
+		"<p>one two</p><pre>x y</pre>": false,
+	} {
+		if got := truncateWords(in, 2); strings.Contains(got, "\u2026") != cut || strings.Count(got, "\u2026") > 1 {
+			t.Errorf("%q: %q", in, got)
+		}
 	}
 }

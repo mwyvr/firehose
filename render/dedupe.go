@@ -51,6 +51,12 @@ func canonicalItemURL(raw string) string {
 	return u.String()
 }
 
+// fragment returns the part of a URL after "#".
+func fragment(raw string) string {
+	_, frag, _ := strings.Cut(raw, "#")
+	return frag
+}
+
 // dedupeItems collapses duplicates in a newest-first slice. Winner per
 // canonical URL: full content, then earliest published, then config feed
 // order. Returns kept items in original order and, per kept item, the
@@ -86,8 +92,18 @@ func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[
 		winner[w] = true
 
 		seen := map[string]bool{meta[w.FeedID].title: true}
+		// Entries of one feed that link to different fragments of a page, as
+		// changelogs do, are distinct stories. The same link again is a repost.
+		fragments := map[string]bool{fragment(w.URL): true}
 		var others []*firehose.Item
-		others = append(others, group[1:]...)
+		for _, it := range group[1:] {
+			if frag := fragment(it.URL); it.FeedID == w.FeedID && !fragments[frag] {
+				fragments[frag] = true
+				winner[it] = true
+				continue
+			}
+			others = append(others, it)
+		}
 		sort.SliceStable(others, func(i, j int) bool {
 			return feedOrder[others[i].FeedID] < feedOrder[others[j].FeedID]
 		})

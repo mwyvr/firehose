@@ -35,7 +35,7 @@ type itemView struct {
 	AlsoVia  string // dedupe: other sources carrying this exact story
 	Author   string
 	ReadMins int
-	NoteURL  string
+	NoteURL  template.URL // operator's scheme, escaped substitutions
 	BodyHTML template.HTML
 	Expand   bool
 	FullHTML template.HTML
@@ -44,6 +44,7 @@ type itemView struct {
 // pageView is the river template's data.
 type pageView struct {
 	SiteTitle   string
+	Root        string // path from this page back to output_dir: "", "../", ...
 	Title       string
 	ThemeAttr   string // baked config default ("" = auto); toggle overrides
 	LinksNewTab bool   // render-time <base target="_blank">; nav pinned _self
@@ -76,8 +77,10 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 	// Mark the current page in a copy of the nav.
 	pv.Nav = make([]navLink, len(nav))
 	copy(pv.Nav, nav)
+	pv.Root = strings.Repeat("../", strings.Count(filepath.ToSlash(filepath.Join(".", out.File)), "/"))
 	for i := range pv.Nav {
 		pv.Nav[i].Current = pv.Nav[i].File == out.File
+		pv.Nav[i].File = pv.Root + strings.TrimPrefix(pv.Nav[i].File, "/")
 	}
 
 	isAll := out.IsAll()
@@ -122,7 +125,7 @@ func (r *Renderer) itemView(it *firehose.Item, out *firehose.Output, fm feedMeta
 		v.ReadMins = int(it.ReadingTime().Minutes())
 	}
 	if s.NoteTemplate != "" && it.URL != "" {
-		v.NoteURL = noteURL(s.NoteTemplate, it.Title, it.URL)
+		v.NoteURL = template.URL(noteURL(s.NoteTemplate, it.Title, it.URL))
 	}
 
 	switch scope {

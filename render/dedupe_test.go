@@ -94,3 +94,30 @@ func TestDedupeLinklessNeverDeduped(t *testing.T) {
 		t.Fatalf("linkless items have no identity; both must survive")
 	}
 }
+
+func TestDedupeKeepsFragmentsOfOneFeed(t *testing.T) {
+	meta, order := dtMeta()
+	a := dtItem(1, "https://x.example/changelog#v1", false, 2*time.Hour)
+	b := dtItem(1, "https://x.example/changelog#v2", false, time.Hour)
+	other := dtItem(2, "https://x.example/changelog", false, 0)
+	kept, also := dedupeItems([]*firehose.Item{other, b, a}, meta, order)
+	if len(kept) != 2 || kept[0] != b || kept[1] != a {
+		t.Fatalf("kept %d", len(kept))
+	}
+	if len(also[a]) != 1 {
+		t.Errorf("also via: %v", also[a])
+	}
+}
+
+// A story reissued under a new GUID keeps its link and shows once.
+func TestDedupeRepostInOneFeed(t *testing.T) {
+	meta, order := dtMeta()
+	for _, link := range []string{"https://x.example/story", "https://x.example/story#top"} {
+		first := dtItem(1, link, false, 2*time.Hour)
+		again := dtItem(1, link, false, time.Hour)
+		kept, also := dedupeItems([]*firehose.Item{again, first}, meta, order)
+		if len(kept) != 1 || kept[0] != first || len(also[first]) != 0 {
+			t.Errorf("%s: kept %d, also via %v", link, len(kept), also[first])
+		}
+	}
+}

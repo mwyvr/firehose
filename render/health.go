@@ -59,7 +59,11 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 	for _, f := range stored {
 		byID[f.ID] = byURL[f.URL]
 	}
+	newest := map[int64]time.Time{}
 	for _, st := range stats {
+		if st.Published.After(newest[st.FeedID]) {
+			newest[st.FeedID] = st.Published
+		}
 		cached[st.FeedID]++
 		if !st.Published.Before(now.Add(-r.cfg.WindowFor(byID[st.FeedID]))) {
 			shown[st.FeedID]++
@@ -88,7 +92,7 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		if row.Title == "" {
 			row.Title = row.URL
 		}
-		if !row.Erroring && !f.LastSuccess.IsZero() && now.Sub(f.LastSuccess) > quietAfter {
+		if !row.Erroring && !f.LastSuccess.IsZero() && now.Sub(newest[f.ID]) > quietAfter {
 			row.Quiet = true
 		}
 		hv.Feeds = append(hv.Feeds, row)
