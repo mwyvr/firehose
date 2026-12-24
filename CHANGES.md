@@ -14,6 +14,8 @@
 - check rejects output files outside output_dir.
 - Stories with unusable links show as plain titles.
 - export, init, and version reject extra arguments; help lists the test -tz flag.
+- export -h and test -h no longer exit with an error.
+- per_host_serial ignores the case of host names.
 
 fix: one bad feed date no longer stops every run
 
