@@ -228,3 +228,10 @@ func TestChangedSettingsKeepUnlistedStories(t *testing.T) {
 	river := pass(t, dir, filtered)
 	wantShown(t, "rules removed", river, []string{"Older story", "https://wrong.example/3"}, []string{"other.example/3"})
 }
+
+func TestUnusableLinksArePlainTitles(t *testing.T) {
+	s, dir := newSite(t), t.TempDir()
+	s.items = entry("Script", "javascript:alert(1)") + entry("Data", "data:text/html,x") + entry("Good", "HTTPS://x.example/1")
+	river := pass(t, dir, fmt.Sprintf("url = %q", s.URL+"/feed"))
+	wantShown(t, "links", river, []string{"Script", "Data", `"HTTPS://x.example/1"`}, []string{"ZgotmplZ", "alert(1)"})
+}

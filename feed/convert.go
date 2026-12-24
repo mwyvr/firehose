@@ -51,6 +51,9 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 
 	raw, summaryRaw, fullContent := selectBody(entry)
 	link := firehose.RewriteHost(absoluteLink(entry.Link, feedURL), fd.RewriteHost)
+	if !followable(link) {
+		link = ""
+	}
 	base := link
 	if base == "" {
 		base = feedURL
@@ -77,6 +80,20 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 		FetchedAt:   now.UTC(),
 		Undated:     undated,
 	}
+}
+
+// followable reports whether html/template will publish link as it is; it
+// blanks other schemes, leaving a dead title link.
+func followable(link string) bool {
+	scheme, _, found := strings.Cut(link, ":")
+	if !found || strings.Contains(scheme, "/") {
+		return true // relative
+	}
+	switch strings.ToLower(scheme) {
+	case "http", "https", "mailto":
+		return true
+	}
+	return false
 }
 
 // absoluteLink resolves a relative link against base; left alone it would
