@@ -133,8 +133,10 @@ func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time
 	// base ends up in published links, so it must not carry credentials.
 	res.items = f.convert(fd, firehose.PublicURL(base), parsed, now, strip)
 	res.upd = success(now, len(res.items) > 0)
-	persistSelfTitle(&res.upd, fd, parsed)
-	if key := f.settingsKey(fd); key != fd.SettingsKey && len(parsed.Items) > 0 {
+	key := f.settingsKey(fd)
+	changed := key != fd.SettingsKey
+	persistSelfTitle(&res.upd, fd, parsed, changed)
+	if changed && len(parsed.Items) > 0 {
 		res.upd.SettingsKey = &key
 		if res.replace = replacesItems(fd.SettingsKey, key); res.replace {
 			res.listed = listedIdentities(parsed)
@@ -296,9 +298,10 @@ func persistValidators(upd *firehose.FeedUpdate, resp *http.Response) {
 }
 
 // persistSelfTitle keeps the stored title current with the feed's own, unless
-// config overrides it.
-func persistSelfTitle(upd *firehose.FeedUpdate, fd *firehose.Feed, parsed *gofeed.Feed) {
-	if fd.Title == "" && parsed.Title != "" {
+// config overrides it. A blank one counts only after a settings change, which
+// may have removed an override.
+func persistSelfTitle(upd *firehose.FeedUpdate, fd *firehose.Feed, parsed *gofeed.Feed, changed bool) {
+	if fd.Title == "" && (parsed.Title != "" || changed) {
 		title := parsed.Title
 		upd.Title = &title
 	}

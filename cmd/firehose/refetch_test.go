@@ -134,6 +134,12 @@ func TestTitleFollowsFeedUnlessOverridden(t *testing.T) {
 	wantShown(t, "renamed", pass(t, dir, plain), []string{"Renamed"}, nil)
 	wantShown(t, "override", pass(t, dir, plain+"\ntitle = \"Mine\""), []string{"Mine"}, []string{"Renamed"})
 	wantShown(t, "override removed", pass(t, dir, plain), []string{"Renamed"}, []string{"Mine"})
+
+	// A feed that stops naming itself keeps its last title, but not an override.
+	s.title, s.etag = "", `"v3"`
+	wantShown(t, "blank", pass(t, dir, plain), []string{"Renamed"}, nil)
+	pass(t, dir, plain+"\ntitle = \"Mine\"")
+	wantShown(t, "override removed, blank", pass(t, dir, plain), []string{"Story"}, []string{"Mine"})
 }
 
 // Relative links resolve against where the document was found, from the first
