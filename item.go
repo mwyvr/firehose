@@ -43,6 +43,11 @@ type Item struct {
 
 	FetchedAt time.Time
 
+	// Undated marks an entry without a usable date: Published is then when it
+	// was first seen, and the cache must not forget that while the feed still
+	// lists it.
+	Undated bool
+
 	// Categories are inherited from the item's feed at render time (not stored
 	// on the row). Populated when rendering the ALL river's section label.
 	Categories []string

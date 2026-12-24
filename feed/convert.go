@@ -40,7 +40,7 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 // works on a parsed-and-normalized tree; filters match against the final
 // text a reader would see.
 func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location) *firehose.Item {
-	published := publishedTime(entry, now, loc)
+	published, undated := publishedTime(entry, now, loc)
 	if published.Before(cutoff) {
 		return nil // would be purged immediately; skip the work
 	}
@@ -75,6 +75,7 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 		FullContent: fullContent,
 		WordCount:   words,
 		FetchedAt:   now.UTC(),
+		Undated:     undated,
 	}
 }
 
@@ -131,11 +132,13 @@ func (f *Fetcher) renderVoice(raw, summaryRaw, base string, strip []cascadia.Sel
 
 // publishedTime prefers the published stamp, falls back to updated, and
 // finally to the fetch time (an undated item is treated as new).
-func publishedTime(entry *gofeed.Item, now time.Time, loc *time.Location) time.Time {
-	if t, tier := resolvePublished(entry, loc); tier != DateNone {
-		return t
+func publishedTime(entry *gofeed.Item, now time.Time, loc *time.Location) (published time.Time, undated bool) {
+	// A year past 9999 (an offset can push 9999-12-31 there) cannot be read
+	// back from the cache, so such a date counts as no date.
+	if t, tier := resolvePublished(entry, loc); tier != DateNone && t.UTC().Year() <= 9999 {
+		return t, false
 	}
-	return now
+	return now, true
 }
 
 // entryGUID derives the dedupe identity: guid, then link, then title.

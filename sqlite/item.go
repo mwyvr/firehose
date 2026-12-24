@@ -110,6 +110,10 @@ func (s *ItemService) ReplaceItems(ctx context.Context, feedID int64, items []*f
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	items, err = keepFirstSeen(ctx, tx, feedID, items)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM item WHERE feed_id = ?`, feedID); err != nil {
 		return firehose.Errorf(firehose.EINTERNAL, "sqlite: replace items of feed %d: %v", feedID, err)
 	}
@@ -120,6 +124,31 @@ func (s *ItemService) ReplaceItems(ctx context.Context, feedID int64, items []*f
 		return firehose.Errorf(firehose.EINTERNAL, "sqlite: commit replace: %v", err)
 	}
 	return nil
+}
+
+// keepFirstSeen returns items with each undated one carrying the publish time
+// already stored for it.
+func keepFirstSeen(ctx context.Context, tx *sql.Tx, feedID int64, items []*firehose.Item) ([]*firehose.Item, error) {
+	out := make([]*firehose.Item, len(items))
+	for i, it := range items {
+		out[i] = it
+		if !it.Undated {
+			continue
+		}
+		var seen time.Time
+		err := tx.QueryRowContext(ctx,
+			`SELECT published FROM item WHERE feed_id = ? AND guid = ?`, feedID, it.GUID).Scan(&seen)
+		switch err {
+		case nil:
+			kept := *it
+			kept.Published = seen
+			out[i] = &kept
+		case sql.ErrNoRows:
+		default:
+			return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: first seen %s: %v", it.GUID, err)
+		}
+	}
+	return out, nil
 }
 
 func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error {
@@ -136,8 +165,8 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 	upStmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO item
 		    (id, feed_id, guid, title, url, author, published, body_html,
-		     summary_html, lead_image, full_content, word_count, fetched_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		     summary_html, lead_image, full_content, word_count, fetched_at, undated)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(feed_id, guid) DO UPDATE SET
 		    title        = excluded.title,
 		    url          = excluded.url,
@@ -147,7 +176,8 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 		    lead_image   = excluded.lead_image,
 		    full_content = excluded.full_content,
 		    word_count   = excluded.word_count,
-		    fetched_at   = excluded.fetched_at`)
+		    fetched_at   = excluded.fetched_at,
+		    undated      = excluded.undated`)
 	if err != nil {
 		return firehose.Errorf(firehose.EINTERNAL, "sqlite: prepare upsert: %v", err)
 	}
@@ -183,7 +213,7 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 			ctx,
 			id.String(), it.FeedID, it.GUID, it.Title, it.URL, it.Author,
 			it.Published.UTC(), it.BodyHTML, it.SummaryHTML, it.LeadImage,
-			fullContent, it.WordCount, it.FetchedAt.UTC(),
+			fullContent, it.WordCount, it.FetchedAt.UTC(), it.Undated,
 		); err != nil {
 			return firehose.Errorf(firehose.EINTERNAL, "sqlite: upsert item %s: %v", it.GUID, err)
 		}
@@ -196,8 +226,12 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 // cutoff, distinct from and older than the display window). Returns the count
 // removed.
 func (s *ItemService) PurgeExpired(ctx context.Context, olderThan time.Time) (int, error) {
+	// An undated entry stays while the feed's latest document lists it, or it
+	// would come back as new.
 	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM item WHERE published < ?`, olderThan.UTC())
+		`DELETE FROM item WHERE published < ? AND (undated = 0 OR
+		     fetched_at < (SELECT last_success FROM feed WHERE feed.id = item.feed_id))`,
+		olderThan.UTC())
 	if err != nil {
 		return 0, firehose.Errorf(firehose.EINTERNAL, "sqlite: purge: %v", err)
 	}
@@ -236,7 +270,9 @@ func (s *ItemService) scanItem(rows *sql.Rows) (*firehose.Item, []string, error)
 
 // ItemStats implements firehose.ItemService.
 func (s *ItemService) ItemStats(ctx context.Context) ([]firehose.ItemStat, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT feed_id, published FROM item`)
+	rows, err := s.db.QueryContext(ctx,
+		// Skip five-digit years, which do not scan; purge then removes them.
+		`SELECT feed_id, published FROM item WHERE published GLOB '[0-9][0-9][0-9][0-9]-*'`)
 	if err != nil {
 		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: item stats: %v", err)
 	}
