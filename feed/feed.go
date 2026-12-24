@@ -11,7 +11,7 @@
 // serialization, honest User-Agent (per-feed overrides are the operator's
 // explicit call), Accept and Accept-Language headers, a 10 MiB body cap,
 // and HTTP/1.1 only — CDN bot-mitigation fingerprints the h2 connection
-// itself, and a batch fetcher gains nothing from h2 (see docs/design.md).
+// itself, and a batch fetcher gains nothing from h2.
 //
 // The content pipeline order is LOAD-BEARING:
 //
