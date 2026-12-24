@@ -81,6 +81,9 @@ type ItemFilter struct {
 	// Since bounds the display window (e.g. now - 14d). Zero means unbounded.
 	Since time.Time
 
+	// FeedID selects one feed's items. Zero selects every feed's.
+	FeedID int64
+
 	Limit  int
 	Offset int
 }

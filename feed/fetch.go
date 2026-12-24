@@ -136,7 +136,9 @@ func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time
 	persistSelfTitle(&res.upd, fd, parsed)
 	if key := f.settingsKey(fd); key != fd.SettingsKey && len(parsed.Items) > 0 {
 		res.upd.SettingsKey = &key
-		res.replace = replacesItems(fd.SettingsKey, key)
+		if res.replace = replacesItems(fd.SettingsKey, key); res.replace {
+			res.listed = listedIdentities(parsed)
+		}
 	}
 }
 

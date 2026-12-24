@@ -108,7 +108,8 @@ type result struct {
 	upd   firehose.FeedUpdate
 	err   error // classified failure; logged, never persisted
 
-	replace bool // items replace everything stored for the feed
+	replace bool            // items replace what is stored for the feed
+	listed  map[string]bool // identities in the document, when replacing
 }
 
 // Run fetches all due feeds (those not gated by backoff), fanning out to
@@ -209,7 +210,11 @@ func (f *Fetcher) Run(ctx context.Context) error {
 
 func (f *Fetcher) writeItems(ctx context.Context, res result) error {
 	if res.replace {
-		return f.items.ReplaceItems(ctx, res.feed.ID, res.items)
+		kept, err := f.unlistedItems(ctx, res)
+		if err != nil {
+			return err
+		}
+		return f.items.ReplaceItems(ctx, res.feed.ID, append(res.items, kept...))
 	}
 	if len(res.items) == 0 {
 		return nil

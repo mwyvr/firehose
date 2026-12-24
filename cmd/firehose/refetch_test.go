@@ -201,3 +201,30 @@ func TestFeedCredentialsStayPrivate(t *testing.T) {
 	}
 	wantShown(t, "links", page(t, dir, "index.html"), []string{srv.URL + "/post", srv.URL + "/more", srv.URL + "/pic.jpg"}, nil)
 }
+
+// Stories that have left the feed's document survive a settings change, unless
+// the new filters reject them.
+func TestChangedSettingsKeepUnlistedStories(t *testing.T) {
+	s, dir := newSite(t), t.TempDir()
+	plain := fmt.Sprintf("url = %q", s.URL+"/feed")
+	s.items = entry("Older story", "https://wrong.example/1") + entry("Older sponsored", "https://wrong.example/2")
+	pass(t, dir, plain)
+	s.items, s.etag = entry("Fresh story", "https://wrong.example/3"), `"v2"`
+	pass(t, dir, plain)
+
+	filtered := plain + "\nexclude = [\"sponsored\"]"
+	wantShown(t, "filter added", pass(t, dir, filtered), []string{"Older story", "Fresh story"}, []string{"Older sponsored"})
+
+	// Each rule change leaves one copy of every story, listed or not.
+	for _, host := range []string{"right.example", "other.example"} {
+		river := pass(t, dir, filtered+fmt.Sprintf("\nrewrite_host = { \"wrong.example\" = %q, \"right.example\" = %q }", host, host))
+		wantShown(t, host, river, []string{"https://" + host + "/1", "https://" + host + "/3"}, []string{"wrong.example"})
+		for _, title := range []string{"Older story", "Fresh story"} {
+			if n := strings.Count(river, ">"+title+"<"); n != 1 {
+				t.Errorf("%s: %q shown %d times", host, title, n)
+			}
+		}
+	}
+	river := pass(t, dir, filtered)
+	wantShown(t, "rules removed", river, []string{"Older story", "https://wrong.example/3"}, []string{"other.example/3"})
+}

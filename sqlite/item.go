@@ -36,6 +36,10 @@ func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter)
 		where = append(where, "i.published >= ?")
 		args = append(args, filter.Since.UTC())
 	}
+	if filter.FeedID != 0 {
+		where = append(where, "i.feed_id = ?")
+		args = append(args, filter.FeedID)
+	}
 
 	q := `SELECT i.id, i.feed_id, i.guid, i.title, i.url, i.author,
 	             i.published, i.body_html, i.summary_html, i.lead_image,
