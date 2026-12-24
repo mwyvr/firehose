@@ -15,6 +15,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/mwyvr/firehose"
 )
@@ -45,8 +46,8 @@ commands:
   export    write the feed list as OPML to stdout (-section NAME to filter)
   init      write an annotated default configuration to stdout
   test URL  fetch and diagnose one feed, verbose (no cache; config optional)
+            flags: -ua STRING, -tz ZONE, -H "Key: Value" (repeatable)
   version   print the version
-            flags: -ua STRING, -H "Key: Value" (repeatable)
 
 flags:
 `)
@@ -60,7 +61,11 @@ flags:
 	}
 
 	if fs.NArg() > 0 {
-		switch fs.Arg(0) {
+		cmd := fs.Arg(0)
+		if fs.NArg() > 1 && slices.Contains([]string{"init", "version", "check"}, cmd) {
+			return fmt.Errorf("%s takes no arguments (got %q); flags go first: firehose -config FILE %s", cmd, fs.Args()[1:], cmd)
+		}
+		switch cmd {
 		case "init":
 			fmt.Print(firehose.DefaultConfigTOML())
 			return nil
@@ -68,9 +73,6 @@ flags:
 			fmt.Println(firehose.Version)
 			return nil
 		case "check":
-			if fs.NArg() > 1 {
-				return fmt.Errorf("check takes no arguments (got %q); flags go first: firehose -config FILE check", fs.Args()[1:])
-			}
 			return runCheck(*configPath)
 		case "export":
 			return runExport(*configPath, fs.Args()[1:])
@@ -78,7 +80,7 @@ flags:
 			return runTest(ctx, *configPath, fs.Args()[1:])
 		default:
 			fs.Usage()
-			return fmt.Errorf("unknown subcommand %q", fs.Arg(0))
+			return fmt.Errorf("unknown subcommand %q", cmd)
 		}
 	}
 	return runGenerate(ctx, *configPath, *force)

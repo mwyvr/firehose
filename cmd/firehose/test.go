@@ -21,7 +21,7 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: firehose test [-ua STRING] [-H \"Key: Value\"] URL")
+		return fmt.Errorf("usage: firehose test [-ua STRING] [-tz ZONE] [-H \"Key: Value\"] URL")
 	}
 	feedURL := fs.Arg(0)
 

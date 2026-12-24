@@ -18,6 +18,9 @@ func runExport(configPath string, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("export takes no arguments (got %q); for one section use -section NAME", fs.Args())
+	}
 
 	cfg, err := loadAndReport(configPath)
 	if err != nil {
