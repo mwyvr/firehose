@@ -2,8 +2,12 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mwyvr/firehose"
 )
 
 // flag parsing stops at the subcommand, so a trailing -config would be ignored
@@ -12,5 +16,18 @@ func TestCheckRejectsTrailingArguments(t *testing.T) {
 	err := run(context.Background(), []string{"check", "-config", "other.toml"})
 	if err == nil || !strings.Contains(err.Error(), "check takes no arguments") {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestExportRejectsUnknownSection(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(firehose.DefaultConfigTOML()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runExport(path, []string{"-section", "nope"}); err == nil || !strings.Contains(err.Error(), "nope") {
+		t.Errorf("got %v", err)
+	}
+	if err := runExport(path, []string{"-section", "example"}); err != nil {
+		t.Errorf("known section: %v", err)
 	}
 }

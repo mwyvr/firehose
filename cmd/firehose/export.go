@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/mwyvr/firehose"
 )
@@ -21,6 +22,10 @@ func runExport(configPath string, args []string) error {
 	cfg, err := loadAndReport(configPath)
 	if err != nil {
 		return err
+	}
+
+	if *section != "" && !slices.ContainsFunc(cfg.Outputs, func(o firehose.OutputConf) bool { return o.Name == *section }) {
+		return fmt.Errorf("export: no output named %q in the config", *section)
 	}
 
 	doc := firehose.BuildOPML(cfg, *section)
