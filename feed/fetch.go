@@ -173,7 +173,7 @@ func (f *Fetcher) lockHost(rawURL string) func() {
 	if err != nil || u.Host == "" {
 		return func() {}
 	}
-	mu, _ := f.hostLocks.LoadOrStore(u.Host, &sync.Mutex{})
+	mu, _ := f.hostLocks.LoadOrStore(strings.ToLower(u.Host), &sync.Mutex{})
 	mu.(*sync.Mutex).Lock()
 	return mu.(*sync.Mutex).Unlock
 }

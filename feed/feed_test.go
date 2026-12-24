@@ -830,3 +830,15 @@ func TestHighlightKeepsEverything(t *testing.T) {
 		t.Errorf("line break lost: %q", got)
 	}
 }
+
+func TestHostLockIgnoresCase(t *testing.T) {
+	f := NewFetcher(firehose.DefaultConfig(), nil, nil)
+	f.cfg.Fetch.PerHostSerial = true
+	f.lockHost("https://Example.com/a")()
+	f.lockHost("https://example.com/b")()
+	n := 0
+	f.hostLocks.Range(func(_, _ any) bool { n++; return true })
+	if n != 1 {
+		t.Errorf("%d locks for one host", n)
+	}
+}
