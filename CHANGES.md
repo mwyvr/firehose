@@ -1,5 +1,9 @@
 # UNRELEASED
 
+- Code blocks keep their highlighting when the language is one class of several.
+- A user name and password in a feed URL are no longer published or logged.
+- check catches two outputs that write the same file under different spellings.
+
 fix: changed feed settings now apply to stories already stored
 
 - Refetch feeds when stored-item settings change, replacing stored items.
