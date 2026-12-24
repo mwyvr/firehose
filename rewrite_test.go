@@ -37,3 +37,25 @@ func TestRewriteHostMostSpecificWins(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicURLMistyped(t *testing.T) {
+	for raw, want := range map[string]string{
+		"user:pass@x.example/feed":           "x.example/feed",
+		"user@x.example:pass@x.example/feed": "x.example/feed",
+		"https:user:pass@x.example/feed":     "https:x.example/feed",
+		"https:/user:pass@x.example/feed":    "https:/x.example/feed",
+		"https//user:pass@x.example/feed":    "https//x.example/feed",
+		"htps:/user:pass@x.example/feed":     "htps:/x.example/feed",
+		"https://user:pa ss@x.example/feed":  "https://x.example/feed",
+		"https://user:pa/ss@x.example/feed":  "https://x.example/feed",
+		"https://user:pa#ss@x.example/feed":  "https://x.example/feed",
+		"https://user:pass@x.example/a@b":    "https://x.example/a@b",
+		"https://x.example/@someone/feed":    "https://x.example/@someone/feed",
+		"x.example/@someone/feed":            "x.example/@someone/feed",
+		"file:///home/me@work/feed.xml":      "file:///home/me@work/feed.xml",
+	} {
+		if got := PublicURL(raw); got != want {
+			t.Errorf("PublicURL(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}

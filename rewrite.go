@@ -12,21 +12,29 @@ import (
 // keys match, the longest (most specific) wins. Strings that don't parse as
 // URLs with a host are returned unchanged.
 
-var userInfo = regexp.MustCompile(`://[^/?#]*@`)
+// Credentials in an address that is not a valid URL. A mistyped password can
+// hold any character, so an unparseable address is cut to its last "@".
+var (
+	addressScheme = `(?i)^(https?:/*|[a-z][a-z0-9+.-]*:/+|[a-z]*//+|/+)?`
+	looseUserInfo = regexp.MustCompile(addressScheme + `[^/?#]*@`)
+	anyUserInfo   = regexp.MustCompile(addressScheme + `.*@`)
+)
 
 // PublicURL is a feed address fit to publish or log: without any user name and
 // password it carries.
 func PublicURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
-		// Unparseable addresses are still quoted in errors.
-		return userInfo.ReplaceAllString(raw, "://")
+		return anyUserInfo.ReplaceAllString(raw, "$1")
 	}
-	if u.User == nil {
-		return raw
+	if u.User != nil {
+		u.User = nil
+		return u.String()
 	}
-	u.User = nil
-	return u.String()
+	if u.Host == "" && u.Scheme != "file" {
+		return looseUserInfo.ReplaceAllString(raw, "$1")
+	}
+	return raw
 }
 
 // RewriteHost applies host-rewrite rules to a URL string. Unmatched or
