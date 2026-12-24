@@ -26,6 +26,7 @@ cache_retention = "336h"
 		{"negative windows", "display_window = \"-1h\"\ncache_retention = \"-1h\"\n" + allOutput, "display_window"},
 		{"negative feed window", allOutput + "[[feed]]\nurl = \"https://a.example/f\"\ndisplay_window = \"-1h\"\n", "display_window"},
 		{"no fetch timeout", "[fetch]\ntimeout = \"0s\"\n" + allOutput, "timeout"},
+		{"duplicate output file, spelled differently", "[[output]]\nname = \"a\"\nfile = \"x.html\"\n[[output]]\nname = \"b\"\nfile = \"./x.html\"\n", "both write"},
 		{"output overwrites health page", "[[output]]\nname = \"x\"\nfile = \"./firehose.html\"\n", "firehose.html"},
 		{"feed url scheme", allOutput + "[[feed]]\nurl = \"ftp://a.example/f\"\n", "http"},
 		{"feed url garbage", allOutput + "[[feed]]\nurl = \"not a url\"\n", "http"},

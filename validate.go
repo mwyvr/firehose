@@ -74,13 +74,13 @@ func (c *Config) Validate() error {
 		if o.File == "" {
 			return Errorf(EINVALID, "output %q: file is required", o.Name)
 		}
-		if prev, dup := seenFile[o.File]; dup {
+		if prev, dup := seenFile[path.Clean(o.File)]; dup {
 			return Errorf(EINVALID, "outputs %q and %q both write file %q", prev, o.Name, o.File)
 		}
 		if reservedFiles[path.Clean(o.File)] {
 			return Errorf(EINVALID, "output %q: file %q is written by firehose itself", o.Name, o.File)
 		}
-		seenFile[o.File] = o.Name
+		seenFile[path.Clean(o.File)] = o.Name
 
 		if o.Body != "" && !validBodyScopes[o.Body] {
 			return Errorf(EINVALID, "output %q: body %q invalid", o.Name, o.Body)
