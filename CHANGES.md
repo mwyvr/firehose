@@ -1,7 +1,7 @@
 # UNRELEASED
 
 - Code blocks keep their highlighting when the language is one class of several.
-- A user name and password in a feed URL are no longer published or logged.
+- A user name and password in a feed URL, even a mistyped one, are no longer published or logged.
 - check catches two outputs that write the same file under different spellings.
 - Links that differ only by a trailing "?" are treated as the same story.
 - export -section reports an unknown section.
@@ -11,6 +11,9 @@
 - The health page marks a feed quiet when it has published nothing new.
 - Excerpts skip image-only summaries and show an ellipsis only when cut.
 - Custom note_template schemes work, as do pages in subdirectories.
+- check rejects output files outside output_dir.
+- Stories with unusable links show as plain titles.
+- export, init, and version reject extra arguments; help lists the test -tz flag.
 
 fix: one bad feed date no longer stops every run
 
@@ -30,6 +33,7 @@ Note: the cache is migrated and every feed refetched once on the first run.
 fix: changed feed settings now apply to stories already stored
 
 - Refetch feeds when stored-item settings change, replacing stored items.
+- Stories the feed no longer lists stay, unless the new filters reject them.
 - Failed cache writes leave the feed unchanged.
 - Relative links and lead images resolve against the final address.
 - Feed titles follow the feed unless overridden.
