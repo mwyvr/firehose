@@ -73,3 +73,20 @@ func TestProbeRelativeItemLink(t *testing.T) {
 		t.Errorf("link %q, lead image %q", p.First.Link, p.First.LeadImage)
 	}
 }
+
+func TestLeadImageSources(t *testing.T) {
+	for _, x := range []string{`<media:thumbnail url="https://x.example/i.jpg"/>`, `<enclosure url="https://x.example/i.jpg" type="image/jpeg" length="1"/>`} {
+		body := `<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><item><guid>1</guid>` + x + `</item></channel></rss>`
+		parsed, err := gofeed.NewParser().ParseString(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := &Probe{}
+		if _, err := analyzeProbeBody(p, []byte(body), "https://x.example/f", ""); err != nil {
+			t.Fatal(err)
+		}
+		if got := leadImage(parsed.Items[0], "", "https://x.example/"); got == "" || p.First.LeadImage != got {
+			t.Errorf("%s: fetch %q, test %q", x, got, p.First.LeadImage)
+		}
+	}
+}

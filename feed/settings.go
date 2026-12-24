@@ -19,7 +19,9 @@ import (
 // feed is then fetched in full once and its items updated in place.
 //
 // 2: code blocks keep their language when it is one class of several.
-const pipelineVersion = 2
+// 3: quote direction, code block contents, strip_selectors at the top level,
+// tracking pixels, lead images.
+const pipelineVersion = 3
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

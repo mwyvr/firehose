@@ -209,3 +209,28 @@ func TestFeedTimezoneThroughPipeline(t *testing.T) {
 		t.Errorf("published = %v, want %v", got, want)
 	}
 }
+
+func TestFiltersMatchReadText(t *testing.T) {
+	for _, c := range []struct{ body, kw string }{
+		{"<p>a Friday\u2019s deal</p>", "friday's"},
+		{"<p>so-called \u201cdeal\u201d</p>", `"deal"`},
+		{"<p>wait\u2026 what</p>", "wait..."},
+		{"<p>West <em>Vancouver</em></p>", "west vancouver"},
+		{`<p>from <a href="/x">West Vancouver</a></p>`, "from west"},
+		{"<p>West\nVancouver</p>", "west vancouver"},
+		{"<p>West\u00a0Vancouver</p>", "west vancouver"},
+		{"<p>about <b>AI</b></p>", " ai "},
+	} {
+		if !skipByFilters(&firehose.Feed{Exclude: []string{c.kw}}, "T", c.body, "", "") {
+			t.Errorf("%q not found in %q", c.kw, c.body)
+		}
+	}
+	for _, c := range []struct{ body, kw string }{
+		{"<p>he said</p>", " ai "},
+		{"<p>end</p><p>start</p>", "endstart"},
+	} {
+		if skipByFilters(&firehose.Feed{Exclude: []string{c.kw}}, "T", c.body, "", "") {
+			t.Errorf("%q wrongly found in %q", c.kw, c.body)
+		}
+	}
+}

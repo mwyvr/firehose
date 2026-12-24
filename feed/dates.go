@@ -59,17 +59,20 @@ const (
 // strings. Returns the zero time with DateNone when nothing usable exists;
 // the pipeline substitutes fetch time, and the probe reports it loudly.
 func resolvePublished(entry *gofeed.Item, loc *time.Location) (time.Time, string) {
-	switch {
-	case entry.PublishedParsed != nil:
-		return *entry.PublishedParsed, DateFromFeed
-	case entry.UpdatedParsed != nil:
-		return *entry.UpdatedParsed, DateFromFeed
-	}
+	// The rescue layouts carry no zone. gofeed reads some of them itself, as
+	// UTC, so they are matched first or the feed's zone would never apply.
 	if t, ok := parseLooseDate(entry.Published, loc); ok {
 		return t, DateRescued
 	}
+	switch {
+	case entry.PublishedParsed != nil:
+		return *entry.PublishedParsed, DateFromFeed
+	}
 	if t, ok := parseLooseDate(entry.Updated, loc); ok {
 		return t, DateRescued
+	}
+	if entry.UpdatedParsed != nil {
+		return *entry.UpdatedParsed, DateFromFeed
 	}
 	return time.Time{}, DateNone
 }

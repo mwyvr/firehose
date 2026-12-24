@@ -83,6 +83,13 @@ func highlightPre(pre *html.Node) []*html.Node {
 	if lang == "" {
 		return nil
 	}
+	// Highlighting rebuilds the block from this one element, so anything else
+	// in the <pre> would be lost: leave such a block plain.
+	for c := pre.FirstChild; c != nil; c = c.NextSibling {
+		if c != code && (c.Type != html.TextNode || strings.TrimSpace(c.Data) != "") {
+			return nil
+		}
+	}
 	lexer := lexers.Get(lang)
 	if lexer == nil {
 		return nil // declared but unknown: stay plain, never guess
@@ -133,6 +140,9 @@ func textOf(n *html.Node) string {
 	walk = func(n *html.Node) {
 		if n.Type == html.TextNode {
 			b.WriteString(n.Data)
+		}
+		if n.Type == html.ElementNode && n.DataAtom == atom.Br {
+			b.WriteByte('\n')
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
 			walk(c)

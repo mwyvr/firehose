@@ -195,7 +195,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 			base = feedURL
 		}
 		clean, words := sanitize(raw, base, nil)
-		lead := firstImgSrc(clean)
+		lead := leadImage(it, clean, base)
 		published, tier := resolvePublished(it, loc)
 		p.First = &ProbeItem{
 			Title:         it.Title,

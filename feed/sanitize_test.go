@@ -1,6 +1,9 @@
 package feed
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestCodeKeepsOnlyItsLanguageClass(t *testing.T) {
 	cases := map[string]string{
@@ -17,5 +20,27 @@ func TestCodeKeepsOnlyItsLanguageClass(t *testing.T) {
 		if got != "<pre><code"+want+">x</code></pre>" {
 			t.Errorf("class %q: got %s", class, got)
 		}
+	}
+}
+
+func TestStripTopLevel(t *testing.T) {
+	const raw = `<h3>H</h3><p>body</p><p>appeared first</p>`
+	for _, sel := range []string{"p:last-child", "p:last-of-type", "p + p"} {
+		strip, _ := compileStrip([]string{sel})
+		if got, _ := sanitize(raw, "https://x.example/", strip); strings.Contains(got, "appeared") || !strings.Contains(got, "body") {
+			t.Errorf("%s: %q", sel, got)
+		}
+	}
+	strip, _ := compileStrip([]string{"div > p", "body p"})
+	if got, _ := sanitize(raw, "https://x.example/", strip); got != raw {
+		t.Errorf("wrapper leaked into matching: %q", got)
+	}
+}
+
+func TestTrackingPixelDropped(t *testing.T) {
+	got, _ := sanitize(`<p>hi<img src="https://t.example/p.gif" width="1" height="1"></p><img src="https://t.example/q.gif" width="0" height="0">`+
+		`<img src="https://x.example/rule.png" width="600" height="1">`, "https://x.example/", nil)
+	if strings.Contains(got, "t.example") || !strings.Contains(got, "rule.png") {
+		t.Errorf("%q", got)
 	}
 }

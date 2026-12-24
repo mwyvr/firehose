@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mmcdole/gofeed"
 	"github.com/mwyvr/firehose"
 )
 
@@ -155,5 +156,19 @@ func TestParseLooseDateInLocation(t *testing.T) {
 	utc, _ := parseLooseDate("Mon, 13 July 2026 12:00:00", time.UTC)
 	if utc.Hour() != 12 {
 		t.Errorf("UTC parse moved: %v", utc)
+	}
+}
+
+func TestZonelessDatesUseFeedZone(t *testing.T) {
+	loc := feedLocation("America/Edmonton")
+	for _, raw := range []string{"Mon, 2 January 2006 15:04:05", "Mon, 2 Jan 2006 15:04:05", "2 January 2006 15:04:05", "2006-01-02 15:04:05"} {
+		p, err := gofeed.NewParser().ParseString(`<rss version="2.0"><channel><item><pubDate>` + raw + `</pubDate></item></channel></rss>`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := resolvePublished(p.Items[0], loc)
+		if want := time.Date(2006, 1, 2, 15, 4, 5, 0, loc); !got.Equal(want) {
+			t.Errorf("%q: %v, want %v", raw, got, want)
+		}
 	}
 }

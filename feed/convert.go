@@ -159,8 +159,13 @@ func leadImage(entry *gofeed.Item, clean, base string) string {
 		return lead
 	}
 	for _, enc := range entry.Enclosures {
-		if enc != nil && strings.HasPrefix(enc.Type, "image/") {
+		if enc != nil && enc.URL != "" && strings.HasPrefix(enc.Type, "image/") {
 			return absoluteLink(enc.URL, base)
+		}
+	}
+	for _, thumb := range entry.Extensions["media"]["thumbnail"] {
+		if u := thumb.Attrs["url"]; u != "" {
+			return absoluteLink(u, base)
 		}
 	}
 	if entry.Image != nil {

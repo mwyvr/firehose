@@ -95,12 +95,17 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 	base, berr := url.Parse(baseURL)
 	resolve := berr == nil && base.IsAbs()
 
-	var buf bytes.Buffer
+	// Positional and sibling selectors need a parent. An element no selector
+	// names gives the top level one without adding matches.
+	root := &html.Node{Type: html.ElementNode, Data: "firehose-fragment"}
 	for _, n := range nodes {
-		if matchesAny(n, strip) {
-			continue
-		}
-		stripNodes(n, strip)
+		root.AppendChild(n)
+	}
+	stripNodes(root, strip)
+	dropPixels(root)
+
+	var buf bytes.Buffer
+	for n := root.FirstChild; n != nil; n = n.NextSibling {
 		reduceCodeClasses(n)
 		if resolve {
 			absolutizeTree(n, base)
@@ -177,6 +182,29 @@ func stripNodes(n *html.Node, strip []cascadia.SelectorGroup) {
 		}
 		stripNodes(c, strip)
 	}
+}
+
+// dropPixels removes images declared no larger than 1x1: trackers.
+func dropPixels(n *html.Node) {
+	var next *html.Node
+	for c := n.FirstChild; c != nil; c = next {
+		next = c.NextSibling
+		if c.Type == html.ElementNode && c.DataAtom == atom.Img && tiny(c, "width") && tiny(c, "height") {
+			n.RemoveChild(c)
+			continue
+		}
+		dropPixels(c)
+	}
+}
+
+func tiny(n *html.Node, attr string) bool {
+	for _, a := range n.Attr {
+		if a.Key == attr {
+			v := strings.TrimSpace(a.Val)
+			return v == "0" || v == "1"
+		}
+	}
+	return false
 }
 
 // absolutizeTree rewrites a[href] and img[src] to absolute URLs against base

@@ -795,3 +795,34 @@ func TestStalledBodyIsTimeout(t *testing.T) {
 		t.Errorf("status %q: %v", *res.upd.LastStatus, res.err)
 	}
 }
+
+func TestQuotesAcrossElements(t *testing.T) {
+	for in, want := range map[string]string{
+		`<p>"<em>great</em>" now</p>`:     "<p>\u201c<em>great</em>\u201d now</p>",
+		`<p><em>Go</em>'s</p>`:            "<p><em>Go</em>\u2019s</p>",
+		`<p><code>x</code>'s</p>`:         "<p><code>x</code>\u2019s</p>",
+		`<p>a</p><p>"b"</p>`:              "<p>a</p><p>\u201cb\u201d</p>",
+		`<p>a<br>"b"</p>`:                 "<p>a<br>\u201cb\u201d</p>",
+		`<p>"<em>'x'</em>"</p>`:           "<p>\u201c<em>\u2018x\u2019</em>\u201d</p>",
+		`<ul><li>a</li><li>'b'</li></ul>`: "<ul><li>a</li><li>\u2018b\u2019</li></ul>",
+	} {
+		if got := normalizeTypography(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestHighlightKeepsEverything(t *testing.T) {
+	for _, in := range []string{
+		`<pre><code class="language-go">first()</code>
+<code class="language-go">second()</code></pre>`,
+		`<pre>first <code class="language-go">x()</code> second</pre>`,
+	} {
+		if got := highlight(in); !strings.Contains(got, "first") || !strings.Contains(got, "second") {
+			t.Errorf("lost text: %q", got)
+		}
+	}
+	if got := textContent(highlight(`<pre><code class="language-go">a<br>b</code></pre>`)); !strings.Contains(got, "\n") {
+		t.Errorf("line break lost: %q", got)
+	}
+}
