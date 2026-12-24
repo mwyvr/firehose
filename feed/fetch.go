@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -139,6 +140,22 @@ func (f *Fetcher) lockHost(rawURL string) func() {
 	return mu.(*sync.Mutex).Unlock
 }
 
+// credentialHeaders are the ones net/http drops on a cross-site redirect.
+var credentialHeaders = map[string]bool{
+	"Authorization": true, "Cookie": true, "Cookie2": true,
+	"Proxy-Authorization": true, "Proxy-Authenticate": true, "Www-Authenticate": true,
+}
+
+// sameSite reports whether to is on configured's host or a subdomain of it.
+func sameSite(configured string, to *url.URL) bool {
+	from, err := url.Parse(configured)
+	if err != nil {
+		return false
+	}
+	a, b := strings.ToLower(from.Hostname()), strings.ToLower(to.Hostname())
+	return a == b || strings.HasSuffix(b, "."+a)
+}
+
 // buildFeedRequest assembles the polite GET shared by fetches and probes:
 // global or per-feed User-Agent, Accept, Accept-Language, per-feed header
 // overrides.
@@ -156,7 +173,13 @@ func buildFeedRequest(ctx context.Context, fetch firehose.FetchConfig, fd *fireh
 	if al := fetch.AcceptLanguage; al != "" {
 		req.Header.Set("Accept-Language", al)
 	}
+	// A remembered redirect may lead to another site. Credentials meant for the
+	// configured one stay behind, as they do when the redirect is followed.
+	trusted := sameSite(fd.URL, req.URL)
 	for k, v := range fd.Headers {
+		if !trusted && credentialHeaders[http.CanonicalHeaderKey(k)] {
+			continue
+		}
 		req.Header.Set(k, v)
 	}
 	return req, nil

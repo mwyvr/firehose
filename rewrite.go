@@ -2,6 +2,7 @@ package firehose
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -11,11 +12,17 @@ import (
 // keys match, the longest (most specific) wins. Strings that don't parse as
 // URLs with a host are returned unchanged.
 
+var userInfo = regexp.MustCompile(`://[^/?#]*@`)
+
 // PublicURL is a feed address fit to publish or log: without any user name and
 // password it carries.
 func PublicURL(raw string) string {
 	u, err := url.Parse(raw)
-	if err != nil || u.User == nil {
+	if err != nil {
+		// Unparseable addresses are still quoted in errors.
+		return userInfo.ReplaceAllString(raw, "://")
+	}
+	if u.User == nil {
 		return raw
 	}
 	u.User = nil

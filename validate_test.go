@@ -132,3 +132,15 @@ categories = ["*"]
 		t.Fatalf("valid feed timezone rejected: %v", err)
 	}
 }
+
+func TestNoCredentialsInValidationErrors(t *testing.T) {
+	for _, u := range []string{"https://me:SECRET@x.example/f", "ftp://SECRET@x.example/f", "https://me:SECRET pw@x.example/f"} {
+		c := DefaultConfig()
+		c.Settings.OutputDir, c.Settings.CacheDB = "o", "c"
+		c.Outputs = []OutputConf{{Name: "a", File: "a.html"}}
+		c.Feeds = []FeedConf{{URL: u, Body: "nope"}}
+		if err := c.Validate(); err == nil || strings.Contains(err.Error(), "SECRET") {
+			t.Errorf("%q: %v", u, err)
+		}
+	}
+}

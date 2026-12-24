@@ -713,3 +713,36 @@ func TestRunLogsFetchFailures(t *testing.T) {
 		t.Errorf("success wrongly logged: %q", out)
 	}
 }
+
+func TestCredentialHeadersStayOnSite(t *testing.T) {
+	headers := map[string]string{"authorization": "Bearer S", "Cookie": "s=S", "X-Plain": "1"}
+	for target, want := range map[string]bool{
+		"https://a.example/new":     true,
+		"https://cdn.a.example/new": true,
+		"https://other.example/new": false,
+		"https://nota.example/new":  false,
+	} {
+		fd := &firehose.Feed{URL: "https://a.example/feed", CanonicalURL: target, Headers: headers}
+		req, err := buildFeedRequest(context.Background(), firehose.FetchConfig{}, fd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := req.Header.Get("Authorization") != "" && req.Header.Get("Cookie") != ""
+		none := req.Header.Get("Authorization") == "" && req.Header.Get("Cookie") == ""
+		if (want && !got) || (!want && !none) || req.Header.Get("X-Plain") != "1" {
+			t.Errorf("%s: headers %v", target, req.Header)
+		}
+	}
+}
+
+func TestNoCredentialsInLog(t *testing.T) {
+	h := newHarness(t, []*firehose.Feed{{ID: 1, URL: "http://TOKEN123@127.0.0.1:1/feed"}})
+	var log strings.Builder
+	h.fetcher.Log = &log
+	if err := h.fetcher.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(log.String(), "TOKEN123") {
+		t.Errorf("log: %s", log.String())
+	}
+}

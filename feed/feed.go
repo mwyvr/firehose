@@ -27,9 +27,11 @@ package feed
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -179,6 +181,11 @@ func (f *Fetcher) Run(ctx context.Context) error {
 	var firstErr error
 	for res := range results {
 		if res.err != nil {
+			// The HTTP client's error quotes the address, user name and all.
+			var ue *url.Error
+			if errors.As(res.err, &ue) {
+				ue.URL = firehose.PublicURL(ue.URL)
+			}
 			_, _ = fmt.Fprintf(f.Log, "fetch failed: %s: %v\n", firehose.PublicURL(res.feed.URL), res.err)
 		}
 		if err := f.writeItems(ctx, res); err != nil {
@@ -216,7 +223,7 @@ func CheckConfig(cfg *firehose.Config) error {
 	for _, fc := range cfg.Feeds {
 		if _, err := compileStrip(fc.StripSelectors); err != nil {
 			return firehose.Errorf(firehose.EINVALID,
-				"feed %s: strip_selectors: %v", fc.URL, err)
+				"feed %s: strip_selectors: %v", firehose.PublicURL(fc.URL), err)
 		}
 	}
 	return nil

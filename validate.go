@@ -112,16 +112,16 @@ func (c *Config) Validate() error {
 
 	for _, fc := range c.Feeds {
 		if fc.DisplayWindow < 0 {
-			return Errorf(EINVALID, "feed %s: display_window must not be negative, got %s", fc.URL, fc.DisplayWindow.D())
+			return Errorf(EINVALID, "feed %s: display_window must not be negative, got %s", PublicURL(fc.URL), fc.DisplayWindow.D())
 		}
 		if d := fc.DisplayWindow.D(); d > 0 && d > c.Settings.CacheRetention.D() {
 			return Errorf(EINVALID,
 				"feed %s: display_window %s exceeds cache_retention %s (items would be purged before they could render)",
-				fc.URL, fc.DisplayWindow.D(), c.Settings.CacheRetention.D())
+				PublicURL(fc.URL), fc.DisplayWindow.D(), c.Settings.CacheRetention.D())
 		}
 		if fc.Timezone != "" {
 			if _, err := time.LoadLocation(fc.Timezone); err != nil {
-				return Errorf(EINVALID, "feed %s: timezone %q: %v", fc.URL, fc.Timezone, err)
+				return Errorf(EINVALID, "feed %s: timezone %q: %v", PublicURL(fc.URL), fc.Timezone, err)
 			}
 		}
 	}
@@ -136,38 +136,38 @@ func (c *Config) Validate() error {
 			if from == "" || to == "" || strings.ContainsAny(from+to, "/:") {
 				return Errorf(EINVALID,
 					"feed %s: rewrite_host entries must map bare hostname to bare hostname, got %q = %q",
-					fd.URL, from, to)
+					PublicURL(fd.URL), from, to)
 			}
 		}
 		if IsLocalFeed(fd.URL) && !strings.HasPrefix(LocalFeedPath(fd.URL), "/") {
 			return Errorf(EINVALID,
-				"feed %s: local feed path must be absolute (the systemd unit's working directory is not yours)", fd.URL)
+				"feed %s: local feed path must be absolute (the systemd unit's working directory is not yours)", PublicURL(fd.URL))
 		}
 		if !IsLocalFeed(fd.URL) {
 			u, err := url.Parse(fd.URL)
 			if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-				return Errorf(EINVALID, "feed %q: url must be an http, https or file:// address", fd.URL)
+				return Errorf(EINVALID, "feed %q: url must be an http, https or file:// address", PublicURL(fd.URL))
 			}
 		}
 		if seenFeed[fd.URL] {
-			return Errorf(EINVALID, "duplicate feed url %s", fd.URL)
+			return Errorf(EINVALID, "duplicate feed url %s", PublicURL(fd.URL))
 		}
 		seenFeed[fd.URL] = true
 		if fd.Body != "" && !validBodyScopes[fd.Body] {
-			return Errorf(EINVALID, "feed %s: body %q invalid", fd.URL, fd.Body)
+			return Errorf(EINVALID, "feed %s: body %q invalid", PublicURL(fd.URL), fd.Body)
 		}
 		if fd.ExcerptImage != "" && !validExcerptImages[fd.ExcerptImage] {
-			return Errorf(EINVALID, "feed %s: excerpt_image %q invalid", fd.URL, fd.ExcerptImage)
+			return Errorf(EINVALID, "feed %s: excerpt_image %q invalid", PublicURL(fd.URL), fd.ExcerptImage)
 		}
 		if !haveAll {
 			if len(fd.Categories) == 0 {
-				return Errorf(EINVALID, "feed %s: has no categories and there is no ALL river to show it", fd.URL)
+				return Errorf(EINVALID, "feed %s: has no categories and there is no ALL river to show it", PublicURL(fd.URL))
 			}
 			for _, cat := range fd.Categories {
 				if !selected[strings.ToLower(cat)] {
 					return Errorf(EINVALID,
 						"feed %s: category %q is not selected by any output and there is no ALL river",
-						fd.URL, cat)
+						PublicURL(fd.URL), cat)
 				}
 			}
 		}
