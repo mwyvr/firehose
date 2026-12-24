@@ -746,3 +746,52 @@ func TestNoCredentialsInLog(t *testing.T) {
 		t.Errorf("log: %s", log.String())
 	}
 }
+
+func TestDeadRedirectTarget(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`<rss version="2.0"><channel><title>T</title><item><guid>1</guid></item></channel></rss>`))
+	})
+	bad := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(403) })
+	gone := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(404) })
+	run := func(origin, target http.Handler) *firehose.Feed {
+		o, tg := httptest.NewServer(origin), httptest.NewServer(target)
+		defer o.Close()
+		defer tg.Close()
+		f := NewFetcher(testConfig(), nil, nil)
+		fd := &firehose.Feed{URL: o.URL, CanonicalURL: tg.URL}
+		for range 8 {
+			u := f.fetchOne(context.Background(), fd).upd
+			if u.FailCount != nil {
+				fd.FailCount = *u.FailCount
+			}
+			if u.CanonicalURL != nil {
+				fd.CanonicalURL = *u.CanonicalURL
+			}
+		}
+		return fd
+	}
+	if fd := run(ok, bad); fd.CanonicalURL != "" || fd.FailCount != 0 {
+		t.Errorf("working configured URL not taken up: %d fails, target %q", fd.FailCount, fd.CanonicalURL)
+	}
+	// Both failing (an outage at the new address, old one retired): keep it.
+	for name, origin := range map[string]http.Handler{"403": bad, "404": gone} {
+		if fd := run(origin, bad); fd.CanonicalURL == "" {
+			t.Errorf("origin %s: target forgotten", name)
+		}
+	}
+}
+
+func TestStalledBodyIsTimeout(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`<rss version="2.0"><channel>`))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	cfg := testConfig()
+	cfg.Fetch.Timeout = firehose.Duration(300 * time.Millisecond)
+	res := NewFetcher(cfg, nil, nil).fetchOne(context.Background(), &firehose.Feed{URL: srv.URL})
+	if *res.upd.LastStatus != firehose.ETIMEOUT {
+		t.Errorf("status %q: %v", *res.upd.LastStatus, res.err)
+	}
+}

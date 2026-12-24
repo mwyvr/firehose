@@ -76,9 +76,17 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 		return res
 	}
 
-	parsed, err := gofeed.NewParser().Parse(io.LimitReader(resp.Body, maxBodyBytes))
+	body := &trackedReader{r: resp.Body}
+	parsed, err := gofeed.NewParser().Parse(io.LimitReader(body, maxBodyBytes))
 	if err != nil {
-		res.upd = f.failure(fd, firehose.EPARSE)
+		code := firehose.EPARSE
+		switch {
+		case body.err != nil: // the transfer failed, not the document
+			code, err = classifyNetErr(body.err), body.err
+		case body.n >= maxBodyBytes:
+			err = fmt.Errorf("body exceeds %d MiB: %w", maxBodyBytes>>20, err)
+		}
+		res.upd = f.failure(fd, code)
 		res.err = err
 		return res
 	}
@@ -100,6 +108,23 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	return res
 }
 
+// trackedReader remembers how much was read and why reading stopped, which the
+// parser's own error does not say.
+type trackedReader struct {
+	r   io.Reader
+	n   int64
+	err error
+}
+
+func (t *trackedReader) Read(p []byte) (int, error) {
+	n, err := t.r.Read(p)
+	t.n += int64(n)
+	if err != nil && err != io.EOF {
+		t.err = err
+	}
+	return n, err
+}
+
 // accept fills res from a parsed document: its items, a successful update, and
 // whether the items replace what is stored. A document without entries is no
 // basis for replacing anything, so the full fetch stays due.
@@ -115,10 +140,19 @@ func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time
 	}
 }
 
+// retryConfiguredAfter is how many consecutive failures of a remembered
+// redirect target it takes before the configured URL gets every other turn.
+const retryConfiguredAfter = 3
+
+// tryConfigured reports whether this attempt bypasses the remembered target.
+func tryConfigured(fd *firehose.Feed) bool {
+	return fd.CanonicalURL != "" && fd.FailCount >= retryConfiguredAfter && fd.FailCount%2 == 1
+}
+
 // fetchURL is the address to request: the remembered redirect target when
-// there is one, else the configured URL.
+// there is one and it is not failing, else the configured URL.
 func fetchURL(fd *firehose.Feed) string {
-	if fd.CanonicalURL != "" {
+	if fd.CanonicalURL != "" && !tryConfigured(fd) {
 		return fd.CanonicalURL
 	}
 	return fd.URL
@@ -192,7 +226,8 @@ func (f *Fetcher) buildRequest(ctx context.Context, fd *firehose.Feed) (*http.Re
 	if err != nil {
 		return nil, err
 	}
-	if fd.SettingsKey != f.settingsKey(fd) {
+	// Nor are the target's validators any use to the configured URL.
+	if fd.SettingsKey != f.settingsKey(fd) || tryConfigured(fd) {
 		return req, nil
 	}
 	if fd.ETag != "" {
@@ -305,6 +340,15 @@ func (f *Fetcher) failure(fd *firehose.Feed, code string) firehose.FeedUpdate {
 // persistRedirect remembers the final URL when every redirect hop was
 // permanent. The configured URL itself is never changed.
 func persistRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed, allPermanent bool, finalURL string) {
+	if tryConfigured(fd) {
+		// The configured URL answered where the target had not.
+		target := ""
+		if allPermanent && finalURL != fd.URL {
+			target = finalURL
+		}
+		upd.CanonicalURL = &target
+		return
+	}
 	if allPermanent && finalURL != "" && finalURL != fetchURL(fd) {
 		upd.CanonicalURL = &finalURL
 	}
@@ -314,8 +358,8 @@ func persistRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed, allPermanent b
 // attempt starts again from the configured URL. The validators belonged to
 // the target and go with it.
 func forgetRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed) {
-	if fd.CanonicalURL == "" {
-		return
+	if fd.CanonicalURL == "" || tryConfigured(fd) {
+		return // a failing configured URL says nothing about the target
 	}
 	none := ""
 	upd.CanonicalURL = &none
