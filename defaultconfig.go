@@ -121,6 +121,9 @@ name       = "example"
 file       = "example.html"
 title      = "Example Section"
 categories = ["example"]
+# body          = "excerpt"   # per-output overrides of the [settings] defaults
+# excerpt_image = "none"
+# reading_time  = false
 
 # Feeds: categories place a feed into sections; a feed may have several.
 [[feed]]
