@@ -52,7 +52,7 @@ func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter)
 	// Category filter is applied in Go after decode, since it is a joined TEXT
 	// column; feed counts are tiny so this is fine.
 
-	q := `SELECT id, url, canonical_url, title, categories, etag, last_modified,
+	q := `SELECT id, url, canonical_url, settings_key, title, categories, etag, last_modified,
 	             fail_count, last_status, last_success, last_fetched, next_earliest
 	      FROM feed`
 	if len(where) > 0 {
@@ -213,6 +213,10 @@ func (s *FeedService) UpdateFeed(ctx context.Context, id int64, upd firehose.Fee
 		set = append(set, "canonical_url = ?")
 		args = append(args, *upd.CanonicalURL)
 	}
+	if upd.SettingsKey != nil {
+		set = append(set, "settings_key = ?")
+		args = append(args, *upd.SettingsKey)
+	}
 	if upd.Title != nil {
 		set = append(set, "title = ?")
 		args = append(args, *upd.Title)
@@ -283,7 +287,7 @@ func (s *FeedService) scanFeed(rows *sql.Rows) (*firehose.Feed, error) {
 		nextEarliest sql.NullTime
 	)
 	if err := rows.Scan(
-		&f.ID, &f.URL, &f.CanonicalURL, &f.Title, &cats, &f.ETag, &f.LastModified,
+		&f.ID, &f.URL, &f.CanonicalURL, &f.SettingsKey, &f.Title, &cats, &f.ETag, &f.LastModified,
 		&f.FailCount, &f.LastStatus, &lastSuccess, &lastFetched, &nextEarliest,
 	); err != nil {
 		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: scan feed: %v", err)

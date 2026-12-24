@@ -68,6 +68,11 @@ type harness struct {
 	updates []firehose.FeedUpdate
 }
 
+// currentKey is the settings key of a feed already fetched under testConfig.
+func currentKey(fd *firehose.Feed) string {
+	return NewFetcher(testConfig(), nil, nil).settingsKey(fd)
+}
+
 func newHarness(t *testing.T, due []*firehose.Feed) *harness {
 	t.Helper()
 	h := &harness{}
@@ -162,7 +167,7 @@ func TestConditionalGet304(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	h := newHarness(t, []*firehose.Feed{{ID: 1, URL: srv.URL, ETag: `"v1"`, FailCount: 2}})
+	h := newHarness(t, []*firehose.Feed{{ID: 1, URL: srv.URL, ETag: `"v1"`, FailCount: 2, SettingsKey: currentKey(&firehose.Feed{})}})
 	if err := h.fetcher.Run(context.Background()); err != nil {
 		t.Fatalf("run: %v", err)
 	}

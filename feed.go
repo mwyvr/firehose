@@ -47,6 +47,10 @@ type Feed struct {
 	UserAgent string
 	Headers   map[string]string
 
+	// SettingsKey identifies the settings the stored items were produced with.
+	// When it no longer matches, the feed is fetched in full (see feed package).
+	SettingsKey string
+
 	// Conditional-GET validators, persisted between runs.
 	ETag         string
 	LastModified string
@@ -78,6 +82,7 @@ type FeedFilter struct {
 // Pointer fields left nil are unchanged.
 type FeedUpdate struct {
 	CanonicalURL *string // redirect target to remember; "" forgets it
+	SettingsKey  *string
 	Title        *string
 	ETag         *string
 	LastModified *string

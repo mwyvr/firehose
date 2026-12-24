@@ -105,6 +105,8 @@ type result struct {
 	items []*firehose.Item
 	upd   firehose.FeedUpdate
 	err   error // classified failure; logged, never persisted
+
+	replace bool // items replace everything stored for the feed
 }
 
 // Run fetches all due feeds (those not gated by backoff), fanning out to
@@ -141,6 +143,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 			fd.IncludeURL = fc.IncludeURL
 			fd.Timezone = fc.Timezone
 			fd.ExcludeURL = fc.ExcludeURL
+			fd.Title = fc.Title // empty: follow the feed's own title
 		}
 	}
 
@@ -178,13 +181,14 @@ func (f *Fetcher) Run(ctx context.Context) error {
 		if res.err != nil {
 			_, _ = fmt.Fprintf(f.Log, "fetch failed: %s: %v\n", res.feed.URL, res.err)
 		}
-		if len(res.items) > 0 {
-			if err := f.items.UpsertItems(ctx, res.items); err != nil {
-				_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", res.feed.URL, err)
-				if firstErr == nil {
-					firstErr = err
-				}
+		if err := f.writeItems(ctx, res); err != nil {
+			_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", res.feed.URL, err)
+			if firstErr == nil {
+				firstErr = err
 			}
+			// Recording success now would save the validators, and a 304 would
+			// then hide the lost items. Leave the feed as it was.
+			continue
 		}
 		if _, err := f.feeds.UpdateFeed(ctx, res.feed.ID, res.upd); err != nil {
 			_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", res.feed.URL, err)
@@ -194,6 +198,16 @@ func (f *Fetcher) Run(ctx context.Context) error {
 		}
 	}
 	return firstErr
+}
+
+func (f *Fetcher) writeItems(ctx context.Context, res result) error {
+	if res.replace {
+		return f.items.ReplaceItems(ctx, res.feed.ID, res.items)
+	}
+	if len(res.items) == 0 {
+		return nil
+	}
+	return f.items.UpsertItems(ctx, res.items)
 }
 
 // CheckConfig validates the feed-level parts of the config that only this

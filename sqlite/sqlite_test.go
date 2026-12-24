@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -326,5 +327,45 @@ func TestSyncFeedsSharedRedirectTarget(t *testing.T) {
 		if len(left) != 1 || left[0].ID != oldest.ID || left[0].URL != target {
 			t.Fatalf("want only feed %d at the target, got %+v", oldest.ID, left)
 		}
+	}
+}
+
+func TestReplaceItemsIsAllOrNothing(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	if err := sqlite.NewFeedService(db).SyncFeeds(ctx, []*firehose.Feed{{URL: "https://a.example/f"}, {URL: "https://b.example/f"}}); err != nil {
+		t.Fatal(err)
+	}
+	items := sqlite.NewItemService(db)
+	item := func(feed int64, guid string) *firehose.Item {
+		return &firehose.Item{FeedID: feed, GUID: guid, Published: time.Now(), FetchedAt: time.Now()}
+	}
+	guids := func() string {
+		got, _, err := items.FindItems(ctx, firehose.ItemFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, it := range got {
+			out = append(out, it.GUID)
+		}
+		return strings.Join(out, " ")
+	}
+	if err := items.UpsertItems(ctx, []*firehose.Item{item(2, "other"), item(1, "old")}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Feed 99 does not exist, so the insert fails after the delete.
+	if err := items.ReplaceItems(ctx, 1, []*firehose.Item{item(99, "new")}); err == nil {
+		t.Fatal("want an error")
+	}
+	if got := guids(); got != "old other" && got != "other old" {
+		t.Errorf("after a failed replace: %q", got)
+	}
+	if err := items.ReplaceItems(ctx, 1, []*firehose.Item{item(1, "new")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := guids(); got != "new other" && got != "other new" {
+		t.Errorf("after replace: %q", got)
 	}
 }

@@ -92,6 +92,10 @@ type ItemService interface {
 	// (FeedID, GUID). Existing IDs are preserved so kid.ID stays stable.
 	UpsertItems(ctx context.Context, items []*Item) error
 
+	// ReplaceItems swaps everything stored for one feed for items, or changes
+	// nothing if it fails.
+	ReplaceItems(ctx context.Context, feedID int64, items []*Item) error
+
 	// ItemStats returns (FeedID, Published) for every cached item — enough
 	// for the health page to compute per-feed shown/cached counts without
 	// loading bodies.

@@ -42,7 +42,7 @@ func TestLocalFeedLifecycle(t *testing.T) {
 	}
 
 	// Second pass: unchanged file = local 304.
-	fd.LastModified = *upd.LastModified
+	fd.LastModified, fd.SettingsKey = *upd.LastModified, *upd.SettingsKey
 	h2 := newHarness(t, []*firehose.Feed{fd})
 	if err := h2.fetcher.Run(context.Background()); err != nil {
 		t.Fatal(err)

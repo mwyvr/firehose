@@ -92,6 +92,37 @@ func (s *ItemService) UpsertItems(ctx context.Context, items []*firehose.Item) e
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := upsertItems(ctx, tx, items); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return firehose.Errorf(firehose.EINTERNAL, "sqlite: commit upsert: %v", err)
+	}
+	return nil
+}
+
+// ReplaceItems swaps everything stored for one feed for items, in a single
+// transaction.
+func (s *ItemService) ReplaceItems(ctx context.Context, feedID int64, items []*firehose.Item) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return firehose.Errorf(firehose.EINTERNAL, "sqlite: begin replace: %v", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM item WHERE feed_id = ?`, feedID); err != nil {
+		return firehose.Errorf(firehose.EINTERNAL, "sqlite: replace items of feed %d: %v", feedID, err)
+	}
+	if err := upsertItems(ctx, tx, items); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return firehose.Errorf(firehose.EINTERNAL, "sqlite: commit replace: %v", err)
+	}
+	return nil
+}
+
+func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error {
 	// Look up an existing id for a (feed_id, guid) so we preserve it.
 	findStmt, err := tx.PrepareContext(ctx,
 		`SELECT id FROM item WHERE feed_id = ? AND guid = ?`)
@@ -157,10 +188,6 @@ func (s *ItemService) UpsertItems(ctx context.Context, items []*firehose.Item) e
 			return firehose.Errorf(firehose.EINTERNAL, "sqlite: upsert item %s: %v", it.GUID, err)
 		}
 		it.ID = id // reflect the resolved id back to the caller
-	}
-
-	if err := tx.Commit(); err != nil {
-		return firehose.Errorf(firehose.EINTERNAL, "sqlite: commit upsert: %v", err)
 	}
 	return nil
 }

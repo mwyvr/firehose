@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/andybalholm/cascadia"
 	"github.com/mmcdole/gofeed"
 	"github.com/mwyvr/firehose"
 )
@@ -88,12 +89,28 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 		return res
 	}
 
-	res.items = f.convert(fd, parsed, now, strip)
-	res.upd = success(now, len(res.items) > 0)
+	base := redirect.finalURL // where the document actually came from
+	if base == "" {
+		base = fetchURL(fd)
+	}
+	f.accept(&res, parsed, base, now, strip)
 	persistRedirect(&res.upd, fd, redirect.allPermanent, redirect.finalURL)
 	persistValidators(&res.upd, resp)
-	persistSelfTitle(&res.upd, fd, parsed)
 	return res
+}
+
+// accept fills res from a parsed document: its items, a successful update, and
+// whether the items replace what is stored. A document without entries is no
+// basis for replacing anything, so the full fetch stays due.
+func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time.Time, strip []cascadia.SelectorGroup) {
+	fd := res.feed
+	res.items = f.convert(fd, base, parsed, now, strip)
+	res.upd = success(now, len(res.items) > 0)
+	persistSelfTitle(&res.upd, fd, parsed)
+	if key := f.settingsKey(fd); key != fd.SettingsKey && len(parsed.Items) > 0 {
+		res.upd.SettingsKey = &key
+		res.replace = replacesItems(fd.SettingsKey, key)
+	}
 }
 
 // fetchURL is the address to request: the remembered redirect target when
@@ -144,11 +161,15 @@ func buildFeedRequest(ctx context.Context, fetch firehose.FetchConfig, fd *fireh
 	return req, nil
 }
 
-// buildRequest adds the cache validators to the shared request.
+// buildRequest adds the cache validators to the shared request, unless the
+// stored items were produced with other settings and a 304 would be no use.
 func (f *Fetcher) buildRequest(ctx context.Context, fd *firehose.Feed) (*http.Request, error) {
 	req, err := buildFeedRequest(ctx, f.cfg.Fetch, fd)
 	if err != nil {
 		return nil, err
+	}
+	if fd.SettingsKey != f.settingsKey(fd) {
+		return req, nil
 	}
 	if fd.ETag != "" {
 		req.Header.Set("If-None-Match", fd.ETag)
@@ -213,9 +234,8 @@ func persistValidators(upd *firehose.FeedUpdate, resp *http.Response) {
 	upd.LastModified = &lastMod
 }
 
-// persistSelfTitle stores the feed's self-reported title only when nothing
-// is stored yet; a stored title (config override, or an earlier self-title)
-// stands.
+// persistSelfTitle keeps the stored title current with the feed's own, unless
+// config overrides it.
 func persistSelfTitle(upd *firehose.FeedUpdate, fd *firehose.Feed, parsed *gofeed.Feed) {
 	if fd.Title == "" && parsed.Title != "" {
 		title := parsed.Title

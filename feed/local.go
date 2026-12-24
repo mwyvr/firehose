@@ -28,7 +28,7 @@ func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 
 	now := f.Now()
 	mtime := fi.ModTime().UTC().Format(time.RFC3339Nano)
-	if fd.LastModified != "" && fd.LastModified == mtime {
+	if fd.LastModified != "" && fd.LastModified == mtime && fd.SettingsKey == f.settingsKey(fd) {
 		res.upd = success(now, false) // unchanged: the local 304
 		return res
 	}
@@ -55,9 +55,7 @@ func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 		return res
 	}
 
-	res.items = f.convert(fd, parsed, now, strip)
-	res.upd = success(now, len(res.items) > 0)
+	f.accept(&res, parsed, fd.URL, now, strip)
 	res.upd.LastModified = &mtime
-	persistSelfTitle(&res.upd, fd, parsed)
 	return res
 }
