@@ -155,3 +155,17 @@ func TestOutputPathSpellings(t *testing.T) {
 		}
 	}
 }
+
+func TestOutputsStayInOutputDir(t *testing.T) {
+	for file, ok := range map[string]bool{
+		"../a.html": false, "/../a.html": false, "b/../../a.html": false, "..": false, "/": false,
+		"a.html": true, "/a.html": true, "b/../a.html": true, "b/a.html": true, "..a.html": true,
+	} {
+		c := DefaultConfig()
+		c.Settings.OutputDir, c.Settings.CacheDB = "out", "cache.db"
+		c.Outputs = []OutputConf{{Name: "all", File: file}}
+		if err := c.Validate(); (err == nil) != ok {
+			t.Errorf("%q: %v", file, err)
+		}
+	}
+}

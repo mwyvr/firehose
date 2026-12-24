@@ -76,6 +76,9 @@ func (c *Config) Validate() error {
 		}
 		// As the file is written: under output_dir, leading slash or not.
 		target := filepath.Join(".", o.File)
+		if !filepath.IsLocal(target) || target == "." {
+			return Errorf(EINVALID, "output %q: file %q must be inside output_dir", o.Name, o.File)
+		}
 		if prev, dup := seenFile[target]; dup {
 			return Errorf(EINVALID, "outputs %q and %q both write file %q", prev, o.Name, o.File)
 		}
