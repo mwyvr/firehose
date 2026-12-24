@@ -37,7 +37,8 @@ type Output struct {
 	// Categories selects which items appear. ["*"] (or empty) is the ALL river.
 	Categories []string
 
-	// Per-output overrides (win over settings, lose to per-feed).
+	// Per-output overrides: these win over settings. A feed can override Body
+	// and ExcerptImage in turn, but not ReadingTime.
 	Body         BodyScope
 	ExcerptImage ExcerptImage
 	ReadingTime  *bool
