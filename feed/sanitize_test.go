@@ -44,3 +44,12 @@ func TestTrackingPixelDropped(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestBlankImagesDropped(t *testing.T) {
+	for _, blank := range []string{`<img src="">`, `<img src=" " alt="x">`, `<img data-src="/lazy.jpg">`} {
+		clean, _ := sanitize(`<p>`+blank+`text <img src="/real.jpg"></p>`, "https://x.example/story", nil)
+		if got := firstImgSrc(clean); got != "https://x.example/real.jpg" || strings.Count(clean, "<img") != 1 {
+			t.Errorf("%s: lead %q in %s", blank, got, clean)
+		}
+	}
+}

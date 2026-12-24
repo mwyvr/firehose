@@ -26,7 +26,8 @@ import (
 // 2: code blocks keep their language when it is one class of several.
 // 3: quote direction, code block contents, strip_selectors at the top level,
 // tracking pixels, lead images.
-const pipelineVersion = 3
+// 4: blank images, lead image addresses, nested quotes.
+const pipelineVersion = 4
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

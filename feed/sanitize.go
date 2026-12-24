@@ -102,7 +102,7 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 		root.AppendChild(n)
 	}
 	stripNodes(root, strip)
-	dropPixels(root)
+	dropEmptyImages(root)
 
 	var buf bytes.Buffer
 	for n := root.FirstChild; n != nil; n = n.NextSibling {
@@ -184,17 +184,28 @@ func stripNodes(n *html.Node, strip []cascadia.SelectorGroup) {
 	}
 }
 
-// dropPixels removes images declared no larger than 1x1: trackers.
-func dropPixels(n *html.Node) {
+// dropEmptyImages removes trackers, declared no larger than 1x1, and images with
+// a blank address, which would resolve to the page itself.
+func dropEmptyImages(n *html.Node) {
 	var next *html.Node
 	for c := n.FirstChild; c != nil; c = next {
 		next = c.NextSibling
-		if c.Type == html.ElementNode && c.DataAtom == atom.Img && tiny(c, "width") && tiny(c, "height") {
+		if c.Type == html.ElementNode && c.DataAtom == atom.Img &&
+			(blankSrc(c) || tiny(c, "width") && tiny(c, "height")) {
 			n.RemoveChild(c)
 			continue
 		}
-		dropPixels(c)
+		dropEmptyImages(c)
 	}
+}
+
+func blankSrc(n *html.Node) bool {
+	for _, a := range n.Attr {
+		if a.Key == "src" {
+			return strings.TrimSpace(a.Val) == ""
+		}
+	}
+	return true
 }
 
 func tiny(n *html.Node, attr string) bool {
