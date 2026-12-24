@@ -22,6 +22,16 @@ display_window = "720h"
 cache_retention = "336h"
 ` + allOutput, "cache_retention"},
 
+		{"zero display window", "display_window = \"0s\"\n" + allOutput, "display_window"},
+		{"negative windows", "display_window = \"-1h\"\ncache_retention = \"-1h\"\n" + allOutput, "display_window"},
+		{"negative feed window", allOutput + "[[feed]]\nurl = \"https://a.example/f\"\ndisplay_window = \"-1h\"\n", "display_window"},
+		{"no fetch timeout", "[fetch]\ntimeout = \"0s\"\n" + allOutput, "timeout"},
+		{"output overwrites health page", "[[output]]\nname = \"x\"\nfile = \"./firehose.html\"\n", "firehose.html"},
+		{"feed url scheme", allOutput + "[[feed]]\nurl = \"ftp://a.example/f\"\n", "http"},
+		{"feed url garbage", allOutput + "[[feed]]\nurl = \"not a url\"\n", "http"},
+		{"feed without categories (no ALL river)", "[[output]]\nname = \"x\"\nfile = \"x.html\"\ncategories = [\"x\"]\n" +
+			"[[feed]]\nurl = \"https://a.example/f\"\n", "no categories"},
+
 		{"unreachable feed category (no ALL river)", `
 [[output]]
 name = "gov"

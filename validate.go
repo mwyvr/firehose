@@ -1,9 +1,23 @@
 package firehose
 
 import (
+	"net/url"
+	"path"
 	"strings"
 	"time"
 )
+
+// reservedFiles are written to output_dir on every run; an output with one of
+// these names would overwrite it, or be overwritten.
+var reservedFiles = map[string]bool{
+	"firehose.html":                    true,
+	"style.css":                        true,
+	"river.js":                         true,
+	"favicon.svg":                      true,
+	"favicon.ico":                      true,
+	"apple-touch-icon.png":             true,
+	"apple-touch-icon-precomposed.png": true,
+}
 
 // Validate checks the fully-defaulted config for internal consistency. Returns
 // the first problem as an EINVALID error. This is the core of `firehose check`.
@@ -14,6 +28,12 @@ func (c *Config) Validate() error {
 	}
 	if s.CacheDB == "" {
 		return Errorf(EINVALID, "settings.cache_db is required")
+	}
+	if s.DisplayWindow <= 0 {
+		return Errorf(EINVALID, "settings.display_window must be greater than zero, got %s", s.DisplayWindow.D())
+	}
+	if c.Fetch.Timeout <= 0 {
+		return Errorf(EINVALID, "fetch.timeout must be greater than zero, got %s (a stalled server would block the run)", c.Fetch.Timeout.D())
 	}
 	if s.CacheRetention.D() < s.DisplayWindow.D() {
 		return Errorf(EINVALID,
@@ -57,6 +77,9 @@ func (c *Config) Validate() error {
 		if prev, dup := seenFile[o.File]; dup {
 			return Errorf(EINVALID, "outputs %q and %q both write file %q", prev, o.Name, o.File)
 		}
+		if reservedFiles[path.Clean(o.File)] {
+			return Errorf(EINVALID, "output %q: file %q is written by firehose itself", o.Name, o.File)
+		}
 		seenFile[o.File] = o.Name
 
 		if o.Body != "" && !validBodyScopes[o.Body] {
@@ -88,6 +111,9 @@ func (c *Config) Validate() error {
 	}
 
 	for _, fc := range c.Feeds {
+		if fc.DisplayWindow < 0 {
+			return Errorf(EINVALID, "feed %s: display_window must not be negative, got %s", fc.URL, fc.DisplayWindow.D())
+		}
 		if d := fc.DisplayWindow.D(); d > 0 && d > c.Settings.CacheRetention.D() {
 			return Errorf(EINVALID,
 				"feed %s: display_window %s exceeds cache_retention %s (items would be purged before they could render)",
@@ -117,6 +143,12 @@ func (c *Config) Validate() error {
 			return Errorf(EINVALID,
 				"feed %s: local feed path must be absolute (the systemd unit's working directory is not yours)", fd.URL)
 		}
+		if !IsLocalFeed(fd.URL) {
+			u, err := url.Parse(fd.URL)
+			if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+				return Errorf(EINVALID, "feed %q: url must be an http, https or file:// address", fd.URL)
+			}
+		}
 		if seenFeed[fd.URL] {
 			return Errorf(EINVALID, "duplicate feed url %s", fd.URL)
 		}
@@ -128,6 +160,9 @@ func (c *Config) Validate() error {
 			return Errorf(EINVALID, "feed %s: excerpt_image %q invalid", fd.URL, fd.ExcerptImage)
 		}
 		if !haveAll {
+			if len(fd.Categories) == 0 {
+				return Errorf(EINVALID, "feed %s: has no categories and there is no ALL river to show it", fd.URL)
+			}
 			for _, cat := range fd.Categories {
 				if !selected[strings.ToLower(cat)] {
 					return Errorf(EINVALID,
