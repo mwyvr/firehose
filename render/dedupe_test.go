@@ -14,6 +14,7 @@ func TestCanonicalItemURL(t *testing.T) {
 		{"cmp stripped (CBC)", "https://www.cbc.ca/news/story-1.234?cmp=rss", "https://www.cbc.ca/news/story-1.234"},
 		{"case-insensitive tracker", "https://x.example/a?CMP=oth_b", "https://x.example/a"},
 		{"real params preserved in order", "https://x.example/a?page=2&utm_campaign=x&id=7", "https://x.example/a?page=2&id=7"},
+		{"bare question mark dropped", "https://x.example/a?", "https://x.example/a"},
 		{"fragment dropped", "https://x.example/a#comments", "https://x.example/a"},
 		{"host lowercased", "https://News.Gov.BC.CA/releases/1", "https://news.gov.bc.ca/releases/1"},
 		{"trailing slash preserved", "https://x.example/a/", "https://x.example/a/"},

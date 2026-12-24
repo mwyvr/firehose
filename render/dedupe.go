@@ -31,6 +31,7 @@ func canonicalItemURL(raw string) string {
 	u.Scheme = strings.ToLower(u.Scheme)
 	u.Host = strings.ToLower(u.Host)
 	u.Fragment = ""
+	u.ForceQuery = false // a bare trailing "?" names the same page
 
 	if u.RawQuery != "" {
 		var kept []string
