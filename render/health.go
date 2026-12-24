@@ -55,9 +55,9 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		return err
 	}
 	shown, cached := map[int64]int{}, map[int64]int{}
-	byID := map[int64]firehose.FeedConf{}
+	byID, byURL := map[int64]firehose.FeedConf{}, r.cfg.FeedConfByURL()
 	for _, f := range stored {
-		byID[f.ID] = r.cfg.FeedConfByURL()[f.URL]
+		byID[f.ID] = byURL[f.URL]
 	}
 	for _, st := range stats {
 		cached[st.FeedID]++
