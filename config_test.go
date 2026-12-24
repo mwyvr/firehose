@@ -268,3 +268,17 @@ categories = ["Tech"]
 		t.Fatalf("mixed-case category rejected: %v", err)
 	}
 }
+
+// A config written by `firehose init` spells out the default stylesheet;
+// uncommenting a src line there must be enough to self-host. A stylesheet the
+// operator chose stays.
+func TestSelfHostedFontsWithExplicitCSSURL(t *testing.T) {
+	c := &Config{Fonts: FontConfig{CSSURL: defaultFontsCSSURL, ContentSrc: "/fonts/a.woff2"}}
+	if got := c.FontsCSSURL(); got != "" {
+		t.Errorf("default stylesheet still loaded: %q", got)
+	}
+	c.Fonts.CSSURL = "https://fonts.example/own.css"
+	if got := c.FontsCSSURL(); got != c.Fonts.CSSURL {
+		t.Errorf("chosen stylesheet dropped: %q", got)
+	}
+}

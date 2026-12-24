@@ -78,8 +78,8 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 		fmt.Printf("dates: %d of %d items rescued via loose layouts (zoneless = %s)\n", p.DatesRescued, p.ItemCount, p.Timezone)
 	}
 	if p.DatesUnparsed > 0 {
-		fmt.Printf("dates: %d of %d items have NO parseable date — those are stamped\n", p.DatesUnparsed, p.ItemCount)
-		fmt.Println("       with fetch time and may never age out of the display window")
+		fmt.Printf("dates: %d of %d items have NO parseable date — those are dated\n", p.DatesUnparsed, p.ItemCount)
+		fmt.Println("       by when they were first fetched")
 	}
 	if p.First != nil {
 		it := p.First

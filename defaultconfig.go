@@ -142,7 +142,7 @@ categories = ["example"]
 #                     # URL), an item is kept when ANY of them matches (OR)
 # include         = []                  # keep only matching items
 # strip_selectors = ["div.sharedaddy"]  # remove cruft nodes post-parse
-# A local feed document (e.g. from a scraper). Can be a bare absolute path.
+# A local feed document (e.g. from a scraper). Give the full path after file://.
 # [[feed]]
 # url        = "file:///var/lib/hydrant/feeds/site.xml"
 # categories = ["scraped"]

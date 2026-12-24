@@ -30,7 +30,7 @@ type Config struct {
 type Settings struct {
 	OutputDir          string       `toml:"output_dir"`
 	CacheDB            string       `toml:"cache_db"`
-	DisplayWindow      Duration     `toml:"display_window"`  // what renders (e.g. 14d)
+	DisplayWindow      Duration     `toml:"display_window"`  // what renders (e.g. 336h)
 	CacheRetention     Duration     `toml:"cache_retention"` // GUID history (longer)
 	Timezone           string       `toml:"timezone"`        // IANA name; resolved into Location
 	Body               BodyScope    `toml:"body"`
@@ -204,10 +204,12 @@ func (c *Config) FeedConfByURL() map[string]FeedConf {
 	return byURL
 }
 
-// FontsCSSURL resolves the remote font stylesheet at runtime
+// FontsCSSURL resolves the remote font stylesheet at runtime. Self-hosted
+// sources switch the default one off, including where a config written by
+// `firehose init` spells it out; a different css_url is the operator's choice.
 func (c *Config) FontsCSSURL() string {
 	switch {
-	case c.Fonts.CSSURL != "":
+	case c.Fonts.CSSURL != "" && c.Fonts.CSSURL != defaultFontsCSSURL:
 		return c.Fonts.CSSURL
 	case c.Fonts.ContentSrc != "" || c.Fonts.ChromeSrc != "":
 		return ""
