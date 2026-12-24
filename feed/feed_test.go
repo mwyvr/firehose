@@ -805,6 +805,10 @@ func TestQuotesAcrossElements(t *testing.T) {
 		`<p>a<br>"b"</p>`:                 "<p>a<br>\u201cb\u201d</p>",
 		`<p>"<em>'x'</em>"</p>`:           "<p>\u201c<em>\u2018x\u2019</em>\u201d</p>",
 		`<ul><li>a</li><li>'b'</li></ul>`: "<ul><li>a</li><li>\u2018b\u2019</li></ul>",
+		`<p>"'a' b"</p>`:                  "<p>\u201c\u2018a\u2019 b\u201d</p>",
+		`<p>'"a" b'</p>`:                  "<p>\u2018\u201ca\u201d b\u2019</p>",
+		`<p>"a 'b'"</p>`:                  "<p>\u201ca \u2018b\u2019\u201d</p>",
+		`<p>"" don't ("c")</p>`:           "<p>\u201c\u201d don\u2019t (\u201cc\u201d)</p>",
 	} {
 		if got := normalizeTypography(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)

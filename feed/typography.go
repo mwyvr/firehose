@@ -70,9 +70,9 @@ func normalizeNode(n *html.Node, prev *rune) {
 }
 
 // smartenAfter performs the character-level substitutions on a single text run.
-// Quote direction: opening after start-of-run, whitespace, or an opening
-// bracket/dash; closing otherwise. An apostrophe between letters is always
-// a right single quote.
+// Quote direction: opening after start-of-run, whitespace, an opening
+// bracket/dash, or an opening quote of the other kind; closing otherwise. An
+// apostrophe between letters is always a right single quote.
 // prev is the character the run follows, 0 at the start of a block.
 func smartenAfter(prev rune, s string) string {
 	s = strings.ReplaceAll(s, "...", "\u2026")
@@ -83,54 +83,29 @@ func smartenAfter(prev rune, s string) string {
 		return s
 	}
 
-	runes := []rune(s)
-	start := 0
-	if prev != 0 {
-		runes, start = append([]rune{prev}, runes...), 1
-	}
 	var b strings.Builder
 	b.Grow(len(s))
-	for i := start; i < len(runes); i++ {
-		switch r := runes[i]; r {
+	for _, r := range s {
+		switch r {
 		case '"':
-			if opensQuote(runes, i) {
-				b.WriteRune('\u201c') // “
-			} else {
-				b.WriteRune('\u201d') // ”
+			r = '\u201d' // ”
+			if opensQuote(prev) || prev == '\u2018' {
+				r = '\u201c' // “
 			}
 		case '\'':
-			switch {
-			case i > 0 && isWordRune(runes[i-1]):
-				b.WriteRune('\u2019') // apostrophe / closing ’
-			case opensQuote(runes, i):
-				b.WriteRune('\u2018') // ‘
-			default:
-				b.WriteRune('\u2019') // ’
+			r = '\u2019' // ’
+			if opensQuote(prev) || prev == '\u201c' {
+				r = '\u2018' // ‘
 			}
-		default:
-			b.WriteRune(r)
 		}
+		b.WriteRune(r)
+		prev = r
 	}
 	return b.String()
 }
 
-// opensQuote reports whether a quote at index i should be an opening quote:
-// at the start of the run, or after whitespace or an opening context.
-func opensQuote(runes []rune, i int) bool {
-	if i == 0 {
-		return true
-	}
-	prev := runes[i-1]
-	if unicode.IsSpace(prev) {
-		return true
-	}
-	switch prev {
-	case '(', '[', '{', '\u2014', '\u2013', '\u2018', '\u201c':
-		return true
-	}
-	return false
-}
-
-func isWordRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsDigit(r)
+// opensQuote reports whether a quote after prev opens: at the start of a block,
+// or after whitespace or an opening bracket or dash.
+func opensQuote(prev rune) bool {
+	return prev == 0 || unicode.IsSpace(prev) || strings.ContainsRune("([{\u2014\u2013", prev)
 }
