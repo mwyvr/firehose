@@ -6,6 +6,26 @@
 - Links that differ only by a trailing "?" are treated as the same story.
 - export -section reports an unknown section.
 - The generated config shows the per-output overrides.
+- export -section with the all river's name lists every feed.
+- Changelog entries that differ only after the "#" are separate stories.
+- The health page marks a feed quiet when it has published nothing new.
+- Excerpts skip image-only summaries and show an ellipsis only when cut.
+- Custom note_template schemes work, as do pages in subdirectories.
+
+fix: one bad feed date no longer stops every run
+
+- Undated stories keep their first-seen date.
+- Login headers stay with the configured site after a redirect.
+- Feeds fall back to the configured address when a redirect target keeps failing.
+- Feed timezones apply to every date without a zone.
+- Stalled downloads are reported as timeouts, not parse errors.
+- Filters match text as the reader sees it, across formatting and curly quotes.
+- Quotes next to links and emphasis curl the right way.
+- Highlighted code blocks keep all their text and line breaks.
+- strip_selectors work on top-level elements; tracking pixels are removed.
+- media:thumbnail images are used as lead images.
+
+Note: the cache is migrated and every feed refetched once on the first run.
 
 fix: changed feed settings now apply to stories already stored
 
