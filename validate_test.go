@@ -144,3 +144,14 @@ func TestNoCredentialsInValidationErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestOutputPathSpellings(t *testing.T) {
+	for _, f := range []string{"/a.html", "//a.html", "/firehose.html", "/style.css"} {
+		c := DefaultConfig()
+		c.Settings.OutputDir, c.Settings.CacheDB = "o", "c"
+		c.Outputs = []OutputConf{{Name: "a", File: "a.html"}, {Name: "b", File: f}}
+		if err := c.Validate(); err == nil {
+			t.Errorf("%q accepted", f)
+		}
+	}
+}

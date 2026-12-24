@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -367,5 +368,19 @@ func TestReplaceItemsIsAllOrNothing(t *testing.T) {
 	}
 	if got := guids(); got != "new other" && got != "other new" {
 		t.Errorf("after replace: %q", got)
+	}
+}
+
+func TestCachePathIsLiteral(t *testing.T) {
+	for _, name := range []string{"a#1.db", "a?1.db", "a%41.db", "a b.db"} {
+		path := filepath.Join(t.TempDir(), name)
+		db := sqlite.NewDB(path, time.UTC)
+		if err := db.Open(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		_ = db.Close()
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("%q: not the file that was written", name)
+		}
 	}
 }

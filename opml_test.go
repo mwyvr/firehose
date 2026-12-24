@@ -51,3 +51,12 @@ func TestBuildOPML(t *testing.T) {
 		t.Errorf("-section filter wrong: %+v", only.Body.Outlines)
 	}
 }
+
+func TestExportAllOutput(t *testing.T) {
+	c := DefaultConfig()
+	c.Outputs = []OutputConf{{Name: "all"}}
+	c.Feeds = []FeedConf{{URL: "https://x.example/f"}}
+	if n := len(BuildOPML(c, "all").Body.Outlines); n != 1 {
+		t.Errorf("%d outlines", n)
+	}
+}

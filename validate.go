@@ -2,7 +2,7 @@ package firehose
 
 import (
 	"net/url"
-	"path"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -74,13 +74,15 @@ func (c *Config) Validate() error {
 		if o.File == "" {
 			return Errorf(EINVALID, "output %q: file is required", o.Name)
 		}
-		if prev, dup := seenFile[path.Clean(o.File)]; dup {
+		// As the file is written: under output_dir, leading slash or not.
+		target := filepath.Join(".", o.File)
+		if prev, dup := seenFile[target]; dup {
 			return Errorf(EINVALID, "outputs %q and %q both write file %q", prev, o.Name, o.File)
 		}
-		if reservedFiles[path.Clean(o.File)] {
+		if reservedFiles[target] {
 			return Errorf(EINVALID, "output %q: file %q is written by firehose itself", o.Name, o.File)
 		}
-		seenFile[path.Clean(o.File)] = o.Name
+		seenFile[target] = o.Name
 
 		if o.Body != "" && !validBodyScopes[o.Body] {
 			return Errorf(EINVALID, "output %q: body %q invalid", o.Name, o.Body)

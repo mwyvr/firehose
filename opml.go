@@ -2,6 +2,7 @@ package firehose
 
 import (
 	"encoding/xml"
+	"slices"
 )
 
 // OPML is the domain representation of the feed list for interchange
@@ -43,7 +44,13 @@ func BuildOPML(cfg *Config, section string) *OPML {
 	doc := &OPML{Version: "2.0", Head: OPMLHead{Title: "firehose feeds"}}
 	grouped := map[string]bool{} // feed URLs placed in at least one group
 
-	for _, out := range cfg.ToOutputs() {
+	outputs := cfg.ToOutputs()
+	// The ALL river is every feed, so naming it asks for the full list.
+	if slices.ContainsFunc(outputs, func(o *Output) bool { return o.Name == section && !o.Health && o.IsAll() }) {
+		section = ""
+	}
+
+	for _, out := range outputs {
 		if out.Health || out.IsAll() {
 			continue
 		}

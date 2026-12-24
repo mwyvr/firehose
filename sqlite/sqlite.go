@@ -57,7 +57,8 @@ func (db *DB) Open(ctx context.Context) error {
 	// query parameters (and ":memory:") only work in URI form.
 	dsn := db.dsn
 	if !strings.HasPrefix(dsn, "file:") {
-		dsn = "file:" + dsn
+		// A plain path: keep these from being read as URI syntax.
+		dsn = "file:" + strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(dsn)
 	}
 	sep := "?"
 	if strings.Contains(dsn, "?") {
