@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -18,6 +19,9 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 	var hdrs headerFlags
 	fs.Var(&hdrs, "H", `extra header, "Key: Value" (repeatable)`)
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
 		return err
 	}
 	if fs.NArg() != 1 {

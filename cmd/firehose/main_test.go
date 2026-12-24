@@ -33,3 +33,11 @@ func TestExportRejectsUnknownSection(t *testing.T) {
 		t.Errorf("known section: %v", err)
 	}
 }
+
+func TestHelpIsNotAnError(t *testing.T) {
+	for _, args := range [][]string{{"-h"}, {"export", "-h"}, {"test", "-h"}} {
+		if err := run(context.Background(), args); err != nil {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+}
