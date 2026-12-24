@@ -23,10 +23,11 @@ fix: one bad feed date no longer stops every run
 - Feed timezones apply to every date without a zone.
 - Stalled downloads are reported as timeouts, not parse errors.
 - Filters match text as the reader sees it, across formatting and curly quotes.
-- Quotes next to links and emphasis curl the right way.
+- Nested quotes, and quotes next to links and emphasis, curl the right way.
 - Highlighted code blocks keep all their text and line breaks.
 - strip_selectors work on top-level elements; tracking pixels are removed.
 - media:thumbnail images are used as lead images.
+- Lead images skip blank and unusable addresses.
 
 Note: the cache is migrated and every feed refetched once on the first run.
 
@@ -36,7 +37,7 @@ fix: changed feed settings now apply to stories already stored
 - Stories the feed no longer lists stay, unless the new filters reject them.
 - Failed cache writes leave the feed unchanged.
 - Relative links and lead images resolve against the final address.
-- Feed titles follow the feed unless overridden.
+- Feed titles follow the feed unless overridden; a removed override no longer sticks.
 - `check` rejects invalid windows, timeouts, URLs, unshown feeds, and reserved outputs.
 - Self-hosted fonts switch off the default stylesheet.
 
