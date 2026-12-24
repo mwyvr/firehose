@@ -4,7 +4,7 @@
 
 CREATE TABLE feed (
     id             INTEGER PRIMARY KEY,    -- rowid join key; identity is url.
-    url            TEXT NOT NULL UNIQUE,   -- canonical; updated in place on 301
+    url            TEXT NOT NULL UNIQUE,   -- as configured; redirects do not change it
     title          TEXT NOT NULL DEFAULT '',
     categories     TEXT NOT NULL DEFAULT '',  -- newline-joined; feeds may have several
     etag           TEXT NOT NULL DEFAULT '',

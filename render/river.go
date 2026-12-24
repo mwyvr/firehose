@@ -155,7 +155,7 @@ func readingTimeOn(global bool, override *bool) bool {
 }
 
 // noteURL substitutes {title} and {url} (query-escaped) into the configured
-// note template; other placeholders are removed.
+// note template and removes {quote}; anything else is left alone.
 func noteURL(tmpl, title, itemURL string) string {
 	repl := strings.NewReplacer(
 		"{title}", url.QueryEscape(title),
