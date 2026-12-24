@@ -71,7 +71,7 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 	for _, f := range stored {
 		row := healthRow{
 			Title:        f.Title,
-			URL:          f.URL,
+			URL:          firehose.PublicURL(f.URL),
 			Categories:   strings.Join(f.Categories, " · "),
 			Status:       f.LastStatus,
 			FailCount:    f.FailCount,
@@ -83,10 +83,10 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 			Erroring:     f.LastStatus != "",
 		}
 		if f.CanonicalURL != f.URL {
-			row.MovedTo = f.CanonicalURL
+			row.MovedTo = firehose.PublicURL(f.CanonicalURL)
 		}
 		if row.Title == "" {
-			row.Title = f.URL
+			row.Title = row.URL
 		}
 		if !row.Erroring && !f.LastSuccess.IsZero() && now.Sub(f.LastSuccess) > quietAfter {
 			row.Quiet = true

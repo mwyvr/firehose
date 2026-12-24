@@ -104,7 +104,8 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 // basis for replacing anything, so the full fetch stays due.
 func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time.Time, strip []cascadia.SelectorGroup) {
 	fd := res.feed
-	res.items = f.convert(fd, base, parsed, now, strip)
+	// base ends up in published links, so it must not carry credentials.
+	res.items = f.convert(fd, firehose.PublicURL(base), parsed, now, strip)
 	res.upd = success(now, len(res.items) > 0)
 	persistSelfTitle(&res.upd, fd, parsed)
 	if key := f.settingsKey(fd); key != fd.SettingsKey && len(parsed.Items) > 0 {

@@ -176,3 +176,28 @@ func TestUpgradeUpdatesItemsInPlace(t *testing.T) {
 		t.Errorf("%d full fetches, %d 304s; want 2 and 1", s.full, s.notModified)
 	}
 }
+
+// Credentials in a feed's address must reach the server and nothing we publish
+// or log.
+func TestFeedCredentialsStayPrivate(t *testing.T) {
+	var auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, auth, _ = r.BasicAuth()
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title></title>%s<item><title>No link</title><guid>2</guid>
+<pubDate>%s</pubDate><description>&lt;p&gt;&lt;a href="/more"&gt;more&lt;/a&gt; &lt;img src="/pic.jpg"&gt;&lt;/p&gt;</description></item></channel></rss>`,
+			entry("Relative", "post"), time.Now().Add(-time.Hour).Format(time.RFC1123Z))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	pass(t, dir, fmt.Sprintf("url = %q", strings.Replace(srv.URL, "http://", "http://user:s3cret@", 1)+"/feed"))
+	if auth != "s3cret" {
+		t.Errorf("credentials not sent: %q", auth)
+	}
+	for _, name := range []string{"index.html", "firehose.html"} {
+		if strings.Contains(page(t, dir, name), "s3cret") {
+			t.Errorf("%s publishes the password", name)
+		}
+	}
+	wantShown(t, "links", page(t, dir, "index.html"), []string{srv.URL + "/post", srv.URL + "/more", srv.URL + "/pic.jpg"}, nil)
+}

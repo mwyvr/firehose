@@ -179,10 +179,10 @@ func (f *Fetcher) Run(ctx context.Context) error {
 	var firstErr error
 	for res := range results {
 		if res.err != nil {
-			_, _ = fmt.Fprintf(f.Log, "fetch failed: %s: %v\n", res.feed.URL, res.err)
+			_, _ = fmt.Fprintf(f.Log, "fetch failed: %s: %v\n", firehose.PublicURL(res.feed.URL), res.err)
 		}
 		if err := f.writeItems(ctx, res); err != nil {
-			_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", res.feed.URL, err)
+			_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", firehose.PublicURL(res.feed.URL), err)
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -191,7 +191,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 			continue
 		}
 		if _, err := f.feeds.UpdateFeed(ctx, res.feed.ID, res.upd); err != nil {
-			_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", res.feed.URL, err)
+			_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", firehose.PublicURL(res.feed.URL), err)
 			if firstErr == nil {
 				firstErr = err
 			}

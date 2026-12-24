@@ -11,6 +11,17 @@ import (
 // keys match, the longest (most specific) wins. Strings that don't parse as
 // URLs with a host are returned unchanged.
 
+// PublicURL is a feed address fit to publish or log: without any user name and
+// password it carries.
+func PublicURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw
+	}
+	u.User = nil
+	return u.String()
+}
+
 // RewriteHost applies host-rewrite rules to a URL string. Unmatched or
 // unparseable input is returned as-is.
 func RewriteHost(raw string, rules map[string]string) string {
