@@ -36,15 +36,18 @@ func TestRelativeItemLink(t *testing.T) {
 	parsed := &gofeed.Feed{Items: []*gofeed.Item{{
 		GUID: "1", Title: "One", Link: "/posts/one", PublishedParsed: &now,
 		Description: `<p><a href="two">next</a></p>`,
+		Enclosures:  []*gofeed.Enclosure{{URL: "pic.jpg", Type: "image/jpeg"}},
 	}}}
 	f := NewFetcher(testConfig(), nil, nil)
-	fd := &firehose.Feed{URL: "https://old.example/feed.xml", CanonicalURL: "https://feed.example/feed.xml"}
-	items := f.convert(fd, parsed, now, nil)
+	items := f.convert(&firehose.Feed{}, "https://feed.example/feed.xml", parsed, now, nil)
 	if len(items) != 1 {
 		t.Fatalf("want 1 item, got %d", len(items))
 	}
 	if items[0].URL != "https://feed.example/posts/one" {
 		t.Errorf("item url = %q", items[0].URL)
+	}
+	if items[0].LeadImage != "https://feed.example/posts/pic.jpg" {
+		t.Errorf("lead image = %q", items[0].LeadImage)
 	}
 	if !strings.Contains(items[0].BodyHTML, `href="https://feed.example/posts/two"`) {
 		t.Errorf("body = %q", items[0].BodyHTML)

@@ -137,7 +137,7 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 		return p, firehose.Errorf(code, "HTTP %d", resp.StatusCode)
 	}
 
-	return analyzeProbeBody(p, body, feedURL, preq.Timezone)
+	return analyzeProbeBody(p, body, p.FinalURL, preq.Timezone)
 }
 
 func snippet(body []byte) string {

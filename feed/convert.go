@@ -10,11 +10,12 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// convert maps parsed entries to storable items. Entries older than the
+// convert maps parsed entries to storable items. base is the address the
+// document came from; relative links resolve against it. Entries older than the
 // retention cutoff, without any dedupe identity, or rejected by the feed's
 // keyword filters produce nothing; one bad entry never affects its
 // neighbors.
-func (f *Fetcher) convert(fd *firehose.Feed, parsed *gofeed.Feed, now time.Time, strip []cascadia.SelectorGroup) []*firehose.Item {
+func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, now time.Time, strip []cascadia.SelectorGroup) []*firehose.Item {
 	loc := feedLocation(fd.Timezone)
 	cutoff := now.Add(-f.cfg.Settings.CacheRetention.D())
 	items := make([]*firehose.Item, 0, len(parsed.Items))
@@ -22,7 +23,7 @@ func (f *Fetcher) convert(fd *firehose.Feed, parsed *gofeed.Feed, now time.Time,
 		if entry == nil {
 			continue
 		}
-		if item := f.itemFromEntry(fd, entry, now, cutoff, strip, loc); item != nil {
+		if item := f.itemFromEntry(fd, base, entry, now, cutoff, strip, loc); item != nil {
 			items = append(items, item)
 		}
 	}
@@ -38,7 +39,7 @@ func (f *Fetcher) convert(fd *firehose.Feed, parsed *gofeed.Feed, now time.Time,
 // HTML); typography and highlight both refuse to touch code, which only
 // works on a parsed-and-normalized tree; filters match against the final
 // text a reader would see.
-func (f *Fetcher) itemFromEntry(fd *firehose.Feed, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location) *firehose.Item {
+func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location) *firehose.Item {
 	published := publishedTime(entry, now, loc)
 	if published.Before(cutoff) {
 		return nil // would be purged immediately; skip the work
@@ -49,10 +50,10 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, entry *gofeed.Item, now, cuto
 	}
 
 	raw, summaryRaw, fullContent := selectBody(entry)
-	link := firehose.RewriteHost(absoluteLink(entry.Link, fetchURL(fd)), fd.RewriteHost)
+	link := firehose.RewriteHost(absoluteLink(entry.Link, feedURL), fd.RewriteHost)
 	base := link
 	if base == "" {
-		base = fetchURL(fd)
+		base = feedURL
 	}
 	clean, summary, words := f.renderVoice(raw, summaryRaw, base, strip)
 
@@ -70,22 +71,22 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, entry *gofeed.Item, now, cuto
 		Published:   published.UTC(),
 		BodyHTML:    clean,
 		SummaryHTML: summary,
-		LeadImage:   leadImage(entry, clean),
+		LeadImage:   leadImage(entry, clean, base),
 		FullContent: fullContent,
 		WordCount:   words,
 		FetchedAt:   now.UTC(),
 	}
 }
 
-// absoluteLink resolves a relative item link against the feed's URL; left
-// alone it would point at the site firehose publishes to. Absolute and
+// absoluteLink resolves a relative link against base; left alone it would
+// point at the site firehose publishes to. Absolute and
 // unparseable links, and links in local feeds, pass through.
-func absoluteLink(link, feedURL string) string {
+func absoluteLink(link, baseURL string) string {
 	u, err := url.Parse(link)
 	if link == "" || err != nil || u.IsAbs() {
 		return link
 	}
-	base, err := url.Parse(feedURL)
+	base, err := url.Parse(baseURL)
 	if err != nil || base.Host == "" {
 		return link
 	}
@@ -150,17 +151,17 @@ func entryGUID(entry *gofeed.Item) string {
 
 // leadImage finds the item's representative image: first image in the
 // sanitized body, else an image enclosure, else the entry's own image.
-func leadImage(entry *gofeed.Item, clean string) string {
+func leadImage(entry *gofeed.Item, clean, base string) string {
 	if lead := firstImgSrc(clean); lead != "" {
 		return lead
 	}
 	for _, enc := range entry.Enclosures {
 		if enc != nil && strings.HasPrefix(enc.Type, "image/") {
-			return enc.URL
+			return absoluteLink(enc.URL, base)
 		}
 	}
 	if entry.Image != nil {
-		return entry.Image.URL
+		return absoluteLink(entry.Image.URL, base)
 	}
 	return ""
 }
