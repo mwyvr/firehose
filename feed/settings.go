@@ -17,7 +17,9 @@ import (
 
 // pipelineVersion is bumped when a release processes items differently. Each
 // feed is then fetched in full once and its items updated in place.
-const pipelineVersion = 1
+//
+// 2: code blocks keep their language when it is one class of several.
+const pipelineVersion = 2
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

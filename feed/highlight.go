@@ -110,12 +110,9 @@ func declaredLanguage(code *html.Node) string {
 		if a.Key != "class" {
 			continue
 		}
-		for cls := range strings.FieldsSeq(a.Val) {
-			if languageClass.MatchString(cls) {
-				cls = strings.TrimPrefix(cls, "language-")
-				cls = strings.TrimPrefix(cls, "lang-")
-				return cls
-			}
+		if cls := languageToken(a.Val); cls != "" {
+			cls = strings.TrimPrefix(cls, "language-")
+			return strings.TrimPrefix(cls, "lang-")
 		}
 	}
 	return ""

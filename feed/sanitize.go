@@ -101,6 +101,7 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 			continue
 		}
 		stripNodes(n, strip)
+		reduceCodeClasses(n)
 		if resolve {
 			absolutizeTree(n, base)
 		}
@@ -112,6 +113,33 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 
 	clean = htmlx.Rewrite(policy.Sanitize(buf.String()))
 	return clean, countWords(clean)
+}
+
+// reduceCodeClasses cuts each code element's class list down to the language it
+// declares. Highlighters add classes of their own ("hljs language-go"), and the
+// policy judges the attribute as a whole, so it would drop the language too.
+func reduceCodeClasses(n *html.Node) {
+	if n.Type == html.ElementNode && n.DataAtom == atom.Code {
+		for i := range n.Attr {
+			if n.Attr[i].Key == "class" {
+				n.Attr[i].Val = languageToken(n.Attr[i].Val)
+			}
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		reduceCodeClasses(c)
+	}
+}
+
+// languageToken returns the first declared-language class in a class list, or
+// "" (which the policy drops) when there is none.
+func languageToken(classes string) string {
+	for class := range strings.FieldsSeq(classes) {
+		if languageClass.MatchString(class) {
+			return class
+		}
+	}
+	return ""
 }
 
 // Clean re-sanitizes an HTML fragment with the structural policy. The render
