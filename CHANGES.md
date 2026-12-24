@@ -49,7 +49,7 @@ fix: feeds that permanently redirect keep their cache
 - test: error previews no longer cut a character in half; relative links
   are shown resolved.
 
-Note:  cache rebuilds on first run after update.
+Note: cache rebuilds on first run after update.
 
 ## v0.2.6:
 
@@ -70,16 +70,16 @@ feed_test.go: zonedAgo (RFC1123Z, explicit offset) and looseAgo
 (zoneless rescue layout, UTC). Relative offsets preserve the original
 item ordering where tests depend on it.
 
-modified: feed/feed_test.go    — zonedAgo/looseAgo/rssBody helpers;
-                                 rssTemplate takes the date; call sites
-modified: feed/dates_test.go   — govstack end-to-end uses a fresh
-                                 rescued date and derives its expected
-                                 value from the same string
+modified: feed/feed_test.go — zonedAgo/looseAgo/rssBody helpers;
+rssTemplate takes the date; call sites
+modified: feed/dates_test.go — govstack end-to-end uses a fresh
+rescued date and derives its expected
+value from the same string
 modified: feed/filters_test.go — relative stamps; the timezone test
-                                 derives fixture and expectation from
-                                 one instant, so the offset assertion
-                                 stays real (and DST-correct) year-round
-modified: feed/local_test.go   — template filled at use
+derives fixture and expectation from
+one instant, so the offset assertion
+stays real (and DST-correct) year-round
+modified: feed/local_test.go — template filled at use
 modified: feed/rewrite_test.go — relative stamp
 
 Deliberately unchanged: the 2022 and 2020 fixtures (they exist to be
