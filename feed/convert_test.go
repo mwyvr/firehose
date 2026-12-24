@@ -90,3 +90,17 @@ func TestLeadImageSources(t *testing.T) {
 		}
 	}
 }
+
+func TestLeadImageSkipsUnusable(t *testing.T) {
+	entry := &gofeed.Item{Image: &gofeed.Image{URL: "/last.jpg"}}
+	for _, u := range []string{"", " ", "javascript:alert(1)", "data:image/svg+xml,x", "file:///etc/passwd"} {
+		entry.Enclosures = append(entry.Enclosures, &gofeed.Enclosure{URL: u, Type: "image/png"})
+	}
+	if got := leadImage(entry, "", "https://x.example/story"); got != "https://x.example/last.jpg" {
+		t.Errorf("got %q", got)
+	}
+	entry.Enclosures = append(entry.Enclosures, &gofeed.Enclosure{URL: "HTTPS://x.example/a.jpg", Type: "IMAGE/JPEG"})
+	if got := leadImage(entry, "", "https://x.example/story"); got != "HTTPS://x.example/a.jpg" {
+		t.Errorf("upper case: got %q", got)
+	}
+}

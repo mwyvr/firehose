@@ -2,6 +2,7 @@ package feed
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,16 +85,12 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 
 // followable reports whether html/template will publish link as it is; it
 // blanks other schemes, leaving a dead title link.
-func followable(link string) bool {
+func followable(link string) bool { return relativeOr(link, "http", "https", "mailto") }
+
+// relativeOr reports whether link is relative or has one of schemes.
+func relativeOr(link string, schemes ...string) bool {
 	scheme, _, found := strings.Cut(link, ":")
-	if !found || strings.Contains(scheme, "/") {
-		return true // relative
-	}
-	switch strings.ToLower(scheme) {
-	case "http", "https", "mailto":
-		return true
-	}
-	return false
+	return !found || strings.Contains(scheme, "/") || slices.Contains(schemes, strings.ToLower(scheme))
 }
 
 // absoluteLink resolves a relative link against base; left alone it would
@@ -170,23 +167,28 @@ func entryGUID(entry *gofeed.Item) string {
 }
 
 // leadImage finds the item's representative image: first image in the
-// sanitized body, else an image enclosure, else the entry's own image.
+// sanitized body, else an image enclosure, else the entry's own image. Those
+// outside the body are held to its rule: http, https, or relative.
 func leadImage(entry *gofeed.Item, clean, base string) string {
 	if lead := firstImgSrc(clean); lead != "" {
 		return lead
 	}
+	var candidates []string
 	for _, enc := range entry.Enclosures {
-		if enc != nil && enc.URL != "" && strings.HasPrefix(enc.Type, "image/") {
-			return absoluteLink(enc.URL, base)
+		if enc != nil && strings.HasPrefix(strings.ToLower(enc.Type), "image/") {
+			candidates = append(candidates, enc.URL)
 		}
 	}
 	for _, thumb := range entry.Extensions["media"]["thumbnail"] {
-		if u := thumb.Attrs["url"]; u != "" {
-			return absoluteLink(u, base)
-		}
+		candidates = append(candidates, thumb.Attrs["url"])
 	}
 	if entry.Image != nil {
-		return absoluteLink(entry.Image.URL, base)
+		candidates = append(candidates, entry.Image.URL)
+	}
+	for _, c := range candidates {
+		if u := absoluteLink(strings.TrimSpace(c), base); u != "" && relativeOr(u, "http", "https") {
+			return u
+		}
 	}
 	return ""
 }
