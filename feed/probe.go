@@ -99,19 +99,23 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 	fd := &firehose.Feed{URL: feedURL, UserAgent: preq.UserAgent, Headers: preq.Headers}
 	req, err := buildFeedRequest(ctx, fetch, fd)
 	if err != nil {
-		return p, firehose.Errorf(firehose.EINVALID, "bad url: %v", err)
+		// The cause can quote part of a password.
+		return p, firehose.Errorf(firehose.EINVALID, "bad url %q", firehose.PublicURL(feedURL))
 	}
 
 	resp, trace, err := doFollow(newHTTPClient(fetch), req)
 	if err != nil {
+		hideCredentials(err)
 		return p, firehose.Errorf(classifyNetErr(err), "fetch: %v", err)
 	}
 	for _, h := range trace.hops {
+		h.To = firehose.PublicURL(h.To)
 		p.Hops = append(p.Hops, ProbeHop(h))
 	}
 	if trace.finalURL != "" {
 		p.FinalURL = trace.finalURL
 	}
+	p.FinalURL = firehose.PublicURL(p.FinalURL) // as in a real fetch, the base of item links
 	p.ChainPermanent = trace.allPermanent && len(trace.hops) > 0
 	defer func() { _ = resp.Body.Close() }()
 

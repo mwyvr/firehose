@@ -399,3 +399,12 @@ func classifyNetErr(err error) string {
 // whose title or text matches any keyword; a non-empty include keeps only
 // matching items. Matching is case-insensitive substring — the config answer
 // to rawdog kill-file plugins; anything fancier is exec-hook territory.
+
+// hideCredentials strips the user name and password from the address the HTTP
+// client quotes in err.
+func hideCredentials(err error) {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		ue.URL = firehose.PublicURL(ue.URL)
+	}
+}

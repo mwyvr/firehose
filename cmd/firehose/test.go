@@ -41,7 +41,7 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 	if *ua != "" {
 		effectiveUA = *ua
 	}
-	fmt.Printf("GET %s\n", feedURL)
+	fmt.Printf("GET %s\n", firehose.PublicURL(feedURL))
 	fmt.Printf("    user-agent: %s\n", effectiveUA)
 	for k, v := range hdrs.m {
 		fmt.Printf("    %s: %s\n", k, v)
