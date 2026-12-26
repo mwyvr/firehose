@@ -17,6 +17,8 @@
 - export -h and test -h no longer exit with an error.
 - per_host_serial ignores the case of host names.
 - Pages without a title use the output's name.
+- firehose test hides the user name and password in a feed URL.
+- check rejects rewrite_host values that are not hostnames, and blank categories.
 
 fix: one bad feed date no longer stops every run
 
@@ -26,7 +28,7 @@ fix: one bad feed date no longer stops every run
 - Feed timezones apply to every date without a zone.
 - Stalled downloads are reported as timeouts, not parse errors.
 - Filters match text as the reader sees it, across formatting and curly quotes.
-- Nested quotes, and quotes next to links and emphasis, curl the right way.
+- Nested quotes, and quotes next to links, emphasis, and ellipses, curl the right way.
 - Highlighted code blocks keep all their text and line breaks.
 - strip_selectors work on top-level elements; tracking pixels are removed.
 - media:thumbnail images are used as lead images.
