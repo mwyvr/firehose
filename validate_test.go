@@ -170,6 +170,22 @@ func TestOutputsStayInOutputDir(t *testing.T) {
 	}
 }
 
+func TestCategoriesFitTheCache(t *testing.T) {
+	for cat, ok := range map[string]bool{"": false, " ": false, "a\nb": false, "a b": true, "santé": true} {
+		c := DefaultConfig()
+		c.Settings.OutputDir, c.Settings.CacheDB = "o", "c"
+		c.Outputs = []OutputConf{{Name: "all", File: "a.html"}, {Name: "b", File: "b.html", Categories: []string{cat}}}
+		if err := c.Validate(); (err == nil) != ok {
+			t.Errorf("output %q: %v", cat, err)
+		}
+		c.Outputs = c.Outputs[:1]
+		c.Feeds = []FeedConf{{URL: "https://x.example/f", Categories: []string{cat}}}
+		if err := c.Validate(); (err == nil) != ok {
+			t.Errorf("feed %q: %v", cat, err)
+		}
+	}
+}
+
 func TestRewriteHostWantsBareHostnames(t *testing.T) {
 	for host, ok := range map[string]bool{
 		"": false, "me@b.example": false, "b c.example": false, "b.example?x": false, "b.example#x": false,

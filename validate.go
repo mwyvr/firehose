@@ -98,6 +98,9 @@ func (c *Config) Validate() error {
 			haveAll = true
 		}
 		for _, cat := range o.Categories {
+			if !validCategory(cat) {
+				return Errorf(EINVALID, "output %q: category %q must not be blank or contain a line break", o.Name, cat)
+			}
 			if cat == "*" {
 				haveAll = true
 			} else {
@@ -164,6 +167,11 @@ func (c *Config) Validate() error {
 		if fd.ExcerptImage != "" && !validExcerptImages[fd.ExcerptImage] {
 			return Errorf(EINVALID, "feed %s: excerpt_image %q invalid", PublicURL(fd.URL), fd.ExcerptImage)
 		}
+		for _, cat := range fd.Categories {
+			if !validCategory(cat) {
+				return Errorf(EINVALID, "feed %s: category %q must not be blank or contain a line break", PublicURL(fd.URL), cat)
+			}
+		}
 		if !haveAll {
 			if len(fd.Categories) == 0 {
 				return Errorf(EINVALID, "feed %s: has no categories and there is no ALL river to show it", PublicURL(fd.URL))
@@ -179,6 +187,12 @@ func (c *Config) Validate() error {
 	}
 
 	return nil
+}
+
+// validCategory reports whether the cache, which stores a feed's categories one
+// per line, can hold s.
+func validCategory(s string) bool {
+	return strings.TrimSpace(s) != "" && !strings.Contains(s, "\n")
 }
 
 // bareHostname reports whether s is a host with no user, port, or path.
