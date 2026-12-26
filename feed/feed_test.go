@@ -842,3 +842,18 @@ func TestHostLockIgnoresCase(t *testing.T) {
 		t.Errorf("%d locks for one host", n)
 	}
 }
+
+func TestQuotesAfterEllipsis(t *testing.T) {
+	for in, want := range map[string]string{
+		`he shouted..."stop!"`:    "he shouted…“stop!”",
+		`he shouted...'stop!'`:    "he shouted…‘stop!’",
+		`"hello..." she said`:     "“hello…” she said",
+		`"hello..."`:              "“hello…”",
+		`("hello...")`:            "(“hello…”)",
+		`"so <em>long...</em>" x`: "“so <em>long…</em>” x",
+	} {
+		if got := normalizeTypography(in); got != want {
+			t.Errorf("%s: got %s, want %s", in, got, want)
+		}
+	}
+}

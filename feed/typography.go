@@ -85,16 +85,16 @@ func smartenAfter(prev rune, s string) string {
 
 	var b strings.Builder
 	b.Grow(len(s))
-	for _, r := range s {
+	for i, r := range s {
 		switch r {
 		case '"':
 			r = '\u201d' // ”
-			if opensQuote(prev) || prev == '\u2018' {
+			if opensQuote(prev, s[i+1:]) || prev == '\u2018' {
 				r = '\u201c' // “
 			}
 		case '\'':
 			r = '\u2019' // ’
-			if opensQuote(prev) || prev == '\u201c' {
+			if opensQuote(prev, s[i+1:]) || prev == '\u201c' {
 				r = '\u2018' // ‘
 			}
 		}
@@ -104,8 +104,13 @@ func smartenAfter(prev rune, s string) string {
 	return b.String()
 }
 
-// opensQuote reports whether a quote after prev opens: at the start of a block,
-// or after whitespace or an opening bracket or dash.
-func opensQuote(prev rune) bool {
+// opensQuote reports whether a quote between prev and next opens: at the start
+// of a block, after whitespace or an opening bracket or dash, or between an
+// ellipsis and a word.
+func opensQuote(prev rune, next string) bool {
+	if prev == '\u2026' {
+		r, _ := utf8.DecodeRuneInString(next)
+		return unicode.IsLetter(r) || unicode.IsDigit(r)
+	}
 	return prev == 0 || unicode.IsSpace(prev) || strings.ContainsRune("([{\u2014\u2013", prev)
 }
