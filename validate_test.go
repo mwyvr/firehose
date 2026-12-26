@@ -169,3 +169,21 @@ func TestOutputsStayInOutputDir(t *testing.T) {
 		}
 	}
 }
+
+func TestRewriteHostWantsBareHostnames(t *testing.T) {
+	for host, ok := range map[string]bool{
+		"": false, "me@b.example": false, "b c.example": false, "b.example?x": false, "b.example#x": false,
+		"b.example:80": false, "b.example/x": false,
+		"b.example": true, "B.Example": true, "bücher.example": true, "10.0.0.1": true,
+	} {
+		for _, rules := range []map[string]string{{host: "ok.example"}, {"ok.example": host}} {
+			c := DefaultConfig()
+			c.Settings.OutputDir, c.Settings.CacheDB = "o", "c"
+			c.Outputs = []OutputConf{{Name: "all", File: "a.html"}}
+			c.Feeds = []FeedConf{{URL: "https://x.example/f", RewriteHost: rules}}
+			if err := c.Validate(); (err == nil) != ok {
+				t.Errorf("%q: %v", rules, err)
+			}
+		}
+	}
+}

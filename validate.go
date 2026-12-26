@@ -138,7 +138,7 @@ func (c *Config) Validate() error {
 			return Errorf(EINVALID, "feed[%d]: url is required", i)
 		}
 		for from, to := range fd.RewriteHost {
-			if from == "" || to == "" || strings.ContainsAny(from+to, "/:") {
+			if !bareHostname(from) || !bareHostname(to) {
 				return Errorf(EINVALID,
 					"feed %s: rewrite_host entries must map bare hostname to bare hostname, got %q = %q",
 					PublicURL(fd.URL), from, to)
@@ -179,4 +179,10 @@ func (c *Config) Validate() error {
 	}
 
 	return nil
+}
+
+// bareHostname reports whether s is a host with no user, port, or path.
+func bareHostname(s string) bool {
+	u, err := url.Parse("http://" + s)
+	return err == nil && s != "" && u.Host == s && !strings.Contains(s, ":")
 }
