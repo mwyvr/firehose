@@ -93,7 +93,7 @@ func (s *FeedService) FindFeedByURL(ctx context.Context, url string) (*firehose.
 		return nil, err
 	}
 	if len(feeds) == 0 {
-		return nil, firehose.Errorf(firehose.ENOTFOUND, "feed %q not found", url)
+		return nil, firehose.Errorf(firehose.ENOTFOUND, "feed %q not found", firehose.PublicURL(url))
 	}
 	return feeds[0], nil
 }
@@ -150,7 +150,7 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE feed SET url = ?, canonical_url = '' WHERE url = ?`, canonical, old,
 		); err != nil {
-			return firehose.Errorf(firehose.EINTERNAL, "sqlite: rename feed %s: %v", old, err)
+			return firehose.Errorf(firehose.EINTERNAL, "sqlite: rename feed %s: %v", firehose.PublicURL(old), err)
 		}
 		delete(existing, old)
 		existing[canonical] = ""
@@ -168,14 +168,14 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 					`UPDATE feed SET title = ?, categories = ? WHERE url = ?`,
 					f.Title, cats, f.URL,
 				); err != nil {
-					return firehose.Errorf(firehose.EINTERNAL, "sqlite: update feed %s: %v", f.URL, err)
+					return firehose.Errorf(firehose.EINTERNAL, "sqlite: update feed %s: %v", firehose.PublicURL(f.URL), err)
 				}
 			} else {
 				if _, err := tx.ExecContext(ctx,
 					`UPDATE feed SET categories = ? WHERE url = ?`,
 					cats, f.URL,
 				); err != nil {
-					return firehose.Errorf(firehose.EINTERNAL, "sqlite: update feed %s: %v", f.URL, err)
+					return firehose.Errorf(firehose.EINTERNAL, "sqlite: update feed %s: %v", firehose.PublicURL(f.URL), err)
 				}
 			}
 		} else {
@@ -183,7 +183,7 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 				`INSERT INTO feed (url, title, categories) VALUES (?, ?, ?)`,
 				f.URL, f.Title, cats,
 			); err != nil {
-				return firehose.Errorf(firehose.EINTERNAL, "sqlite: insert feed %s: %v", f.URL, err)
+				return firehose.Errorf(firehose.EINTERNAL, "sqlite: insert feed %s: %v", firehose.PublicURL(f.URL), err)
 			}
 		}
 	}
@@ -192,7 +192,7 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 	for u := range existing {
 		if !configured[u] {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM feed WHERE url = ?`, u); err != nil {
-				return firehose.Errorf(firehose.EINTERNAL, "sqlite: delete feed %s: %v", u, err)
+				return firehose.Errorf(firehose.EINTERNAL, "sqlite: delete feed %s: %v", firehose.PublicURL(u), err)
 			}
 		}
 	}

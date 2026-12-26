@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -382,5 +383,64 @@ func TestCachePathIsLiteral(t *testing.T) {
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("%q: not the file that was written", name)
 		}
+	}
+}
+
+func TestFeedErrorsHideCredentials(t *testing.T) {
+	ctx := context.Background()
+	const secret = "https://user:s3cret@a.example/"
+	const old, moved = secret + "old", secret + "new"
+	stored := []*firehose.Feed{{URL: old}}
+
+	for _, tt := range []struct {
+		name, trigger string
+		feeds         []*firehose.Feed
+	}{
+		{"insert", "INSERT", []*firehose.Feed{{URL: old}, {URL: secret + "other"}}},
+		{"update", "UPDATE", stored},
+		{"update title", "UPDATE", []*firehose.Feed{{URL: old, Title: "A"}}},
+		{"rename", "UPDATE", []*firehose.Feed{{URL: moved}}},
+		{"delete", "DELETE", nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "cache.db")
+			db := sqlite.NewDB(path, time.UTC)
+			if err := db.Open(ctx); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = db.Close() }()
+			fs := sqlite.NewFeedService(db)
+			if err := fs.SyncFeeds(ctx, stored); err != nil {
+				t.Fatal(err)
+			}
+			if tt.name == "rename" {
+				if _, err := fs.UpdateFeed(ctx, 1, firehose.FeedUpdate{CanonicalURL: strptr(moved)}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			raw, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = raw.ExecContext(ctx, "CREATE TRIGGER fail BEFORE "+tt.trigger+" ON feed BEGIN SELECT RAISE(ABORT, 'no'); END")
+			_ = raw.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			err = fs.SyncFeeds(ctx, tt.feeds)
+			if err == nil {
+				t.Fatal("want an error")
+			}
+			verb, _, _ := strings.Cut(tt.name, " ")
+			if msg := err.Error(); !strings.Contains(msg, verb+" feed https://a.example/") {
+				t.Errorf("got %s", msg)
+			}
+		})
+	}
+
+	_, err := sqlite.NewFeedService(newTestDB(t)).FindFeedByURL(ctx, old)
+	if err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("not found: %v", err)
 	}
 }
