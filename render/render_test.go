@@ -664,3 +664,17 @@ func TestEllipsisMeansCut(t *testing.T) {
 		}
 	}
 }
+
+func TestUntitledOutputUsesItsName(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Outputs[1].Title = ""
+	if err := newRenderer(t, cfg, nil).RenderAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	html := readFile(t, filepath.Join(cfg.Settings.OutputDir, "tech.html"))
+	for _, want := range []string{"<title>firehose :: tech</title>", `<h1 class="page__title">tech</h1>`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}

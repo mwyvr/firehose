@@ -71,7 +71,7 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 		LinksNewTab: r.cfg.Settings.LinksNewTab,
 		Version:     firehose.Version,
 		SiteTitle:   siteTitle,
-		Title:       out.Title,
+		Title:       outputTitle(out),
 		Items:       make([]itemView, 0, len(items)),
 	}
 	// Mark the current page in a copy of the nav.

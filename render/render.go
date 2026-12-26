@@ -19,6 +19,7 @@
 package render
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"html/template"
@@ -117,13 +118,14 @@ func buildNav(outputs []*firehose.Output) []navLink {
 		if !o.InNav {
 			continue
 		}
-		title := o.Title
-		if title == "" {
-			title = o.Name
-		}
-		nav = append(nav, navLink{Title: title, File: o.File})
+		nav = append(nav, navLink{Title: outputTitle(o), File: o.File})
 	}
 	return nav
+}
+
+// outputTitle is the output's title, or its name when none is set.
+func outputTitle(o *firehose.Output) string {
+	return cmp.Or(o.Title, o.Name)
 }
 
 // feedMeta maps stored feed IDs to their title and config block.
