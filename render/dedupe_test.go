@@ -99,7 +99,7 @@ func TestDedupeKeepsFragmentsOfOneFeed(t *testing.T) {
 	meta, order := dtMeta()
 	a := dtItem(1, "https://x.example/changelog#v1", false, 2*time.Hour)
 	b := dtItem(1, "https://x.example/changelog#v2", false, time.Hour)
-	other := dtItem(2, "https://x.example/changelog", false, 0)
+	other := dtItem(2, "https://x.example/changelog#v1", false, 0)
 	kept, also := dedupeItems([]*firehose.Item{other, b, a}, meta, order)
 	if len(kept) != 2 || kept[0] != b || kept[1] != a {
 		t.Fatalf("kept %d", len(kept))
@@ -119,5 +119,24 @@ func TestDedupeRepostInOneFeed(t *testing.T) {
 		if len(kept) != 1 || kept[0] != first || len(also[first]) != 0 {
 			t.Errorf("%s: kept %d, also via %v", link, len(kept), also[first])
 		}
+	}
+}
+
+func TestDedupeKeepsEpisodesOnOnePage(t *testing.T) {
+	meta, order := dtMeta()
+	ep := func(feedID int64, title string, age time.Duration) *firehose.Item {
+		it := dtItem(feedID, "https://x.example/show", false, age)
+		it.Title = title
+		return it
+	}
+	one, two := ep(1, "Episode 1", 3*time.Hour), ep(1, "Episode 2", 2*time.Hour)
+	again := ep(1, "Episode 2", time.Hour)
+	echo, three := ep(2, "episode 1", time.Hour), ep(2, "Episode 3", 0)
+	kept, also := dedupeItems([]*firehose.Item{three, echo, again, two, one}, meta, order)
+	if len(kept) != 3 || kept[0] != three || kept[1] != two || kept[2] != one {
+		t.Fatalf("kept %d", len(kept))
+	}
+	if len(also[one]) != 1 || len(also[two]) != 0 {
+		t.Errorf("also via: %v, %v", also[one], also[two])
 	}
 }
