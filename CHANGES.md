@@ -1,64 +1,65 @@
 # UNRELEASED
 
-- Code blocks keep their highlighting when the language is one class of several.
-- A user name and password in a feed URL, even a mistyped one, are no longer published or logged.
-- check catches two outputs that write the same file under different spellings.
-- Links that differ only by a trailing "?" are treated as the same story.
-- export -section reports an unknown section.
-- The generated config shows the per-output overrides.
-- export -section with the all river's name lists every feed.
-- Changelog entries and podcast episodes that link to one page are separate stories.
-- The health page marks a feed quiet when it has published nothing new.
-- Excerpts skip image-only summaries, leave no empty paragraphs, and show an ellipsis only when cut.
-- Custom note_template schemes work, as do pages in subdirectories.
-- check rejects output files outside output_dir, or that would overwrite cache_db.
-- Stories with unusable links show as plain titles.
-- export, init, and version reject extra arguments; help lists the test -tz flag.
-- export -h and test -h no longer exit with an error.
-- per_host_serial ignores the case of host names.
-- Pages without a title use the output's name.
-- firehose test and export hide the user name and password in a feed URL.
-- check rejects rewrite_host values that are not hostnames, and blank categories.
-- Blank include keywords are ignored.
-- The health page and firehose test say why a feed failed, not just "internal".
-- The health page also says why a working feed shows nothing.
-- firehose test shows the redirects that led to a failure.
-- css_url = "" loads no remote fonts.
+**Upgrading**: run `firehose check` first; it rejects more bad configs than
+before. The first run migrates the cache and fetches every feed in full once.
 
-fix: one bad feed date no longer stops every run
+Features:
 
-- Undated stories keep their first-seen date.
-- Dates more than a day ahead count as undated, so they no longer stick to the top.
+- The health page and `firehose test` say why a feed failed, not just "internal".
+- The health page says why a working feed shows nothing, and marks a feed quiet
+  when it has published nothing new.
+- Changed feed settings (filters, selectors, timezone, cache_retention) now apply
+  to stories already stored.
+- Podcast episodes and changelog entries that link to one page all show.
+- `css_url = ""` loads no remote fonts; self-hosted fonts also switch them off.
+- `firehose test` shows the redirects that led to a failure.
+- Pages work in subdirectories; note_template accepts any URL scheme.
+- `make vps` builds for any x86-64 or ARM server.
+
+Privacy:
+
+- User names and passwords in feed URLs stay out of pages, logs, errors, `test`,
+  and `export`. An exported OPML file needs them re-entered.
 - Login headers stay with the configured site after a redirect.
-- Feeds fall back to the configured address when a redirect target keeps failing.
+
+Stricter:
+
+- `check` rejects invalid windows, timeouts, URLs, rewrite_host values, and
+  categories; feeds no page shows; and outputs that leave output_dir or overwrite
+  each other, the cache, or firehose's own files.
+- `export`, `init`, and `version` reject extra arguments; `export -section`
+  rejects an unknown section, and lists every feed for the all river.
+
+Fetching:
+
+- One bad date no longer stops every run. Undated stories keep their first-seen
+  date, and dates over a day ahead count as undated.
 - Feed timezones apply to every date without a zone.
-- Stalled downloads are reported as timeouts, not parse errors.
-- Filters match text as the reader sees it, across formatting and curly quotes.
-- Nested quotes, and quotes next to links, emphasis, and ellipses, curl the right way.
-- Highlighted code blocks keep all their text and line breaks.
-- strip_selectors work on top-level elements; tracking pixels are removed.
-- media:thumbnail images are used as lead images.
-- Lead images skip blank and unusable addresses, and any that strip_selectors removed.
-- Titles no longer show HTML entities.
-- Blank full text falls back to the summary.
-- Headings and div blocks no longer run into the text after them.
-- Links and images with a space in the address are kept.
-- Entries nested too deeply keep only their text, so they can't break the page.
-- When entries share a GUID, the newest is kept.
-- Raising cache_retention brings back older entries the feed still lists.
+- Feeds return to the configured address when a redirect target keeps failing.
+- A failed cache write leaves the feed to be fetched again.
+- The newest of several entries sharing a GUID is kept.
 - Highlighting stops after 5 seconds per feed; the remaining code stays plain.
+- per_host_serial ignores the case of host names.
+- cache_db paths may contain `#`, `?`, and `%`.
 
-Note: the cache is migrated and every feed refetched once on the first run.
+Reading:
 
-fix: changed feed settings now apply to stories already stored
-
-- Refetch feeds when stored-item settings change, replacing stored items.
-- Stories the feed no longer lists stay, unless the new filters reject them.
-- Failed cache writes leave the feed unchanged.
-- Relative links and lead images resolve against the final address.
-- Feed titles follow the feed unless overridden; a removed override no longer sticks.
-- `check` rejects invalid windows, timeouts, URLs, unshown feeds, and reserved outputs.
-- Self-hosted fonts switch off the default stylesheet.
+- Quotes curl the right way next to links, emphasis, ellipses, and each other.
+- Code blocks keep their highlighting, text, and line breaks.
+- Titles no longer show HTML entities; headings and div blocks no longer run into
+  the text after them.
+- Excerpts show an ellipsis only when cut and skip image-only summaries; blank full
+  text falls back to the summary.
+- Lead images also come from media:thumbnail, and skip blank, unsafe, or stripped
+  ones. Tracking pixels are removed.
+- Links and images with a space in the address are kept; stories with unusable
+  links show as plain titles. Relative links resolve against the final address.
+- Deeply nested entries keep only their text, so they can't break the page.
+- Filters match text as the reader sees it; blank include keywords are ignored.
+- strip_selectors work on top-level elements.
+- Links that differ only by a trailing "?" are one story.
+- Feed titles follow the feed once an override is removed; pages without a title
+  use the output's name.
 
 ## v0.2.7:
 
