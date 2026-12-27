@@ -17,7 +17,7 @@
 - export -h and test -h no longer exit with an error.
 - per_host_serial ignores the case of host names.
 - Pages without a title use the output's name.
-- firehose test hides the user name and password in a feed URL.
+- firehose test and export hide the user name and password in a feed URL.
 - check rejects rewrite_host values that are not hostnames, and blank categories.
 - Blank include keywords are ignored.
 

@@ -1,6 +1,10 @@
 package firehose
 
-import "testing"
+import (
+	"encoding/xml"
+	"strings"
+	"testing"
+)
 
 func opmlConfig(t *testing.T) *Config {
 	t.Helper()
@@ -58,5 +62,23 @@ func TestExportAllOutput(t *testing.T) {
 	c.Feeds = []FeedConf{{URL: "https://x.example/f"}}
 	if n := len(BuildOPML(c, "all").Body.Outlines); n != 1 {
 		t.Errorf("%d outlines", n)
+	}
+}
+
+func TestExportHidesCredentials(t *testing.T) {
+	c := DefaultConfig()
+	c.Outputs = []OutputConf{{Name: "news", Categories: []string{"news"}}}
+	c.Feeds = []FeedConf{
+		{URL: "https://user:secret@a.example/f", Categories: []string{"news"}},
+		{URL: "https://user:secret@b.example/f"},
+	}
+	for _, section := range []string{"", "news"} {
+		b, err := xml.Marshal(BuildOPML(c, section))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := string(b); strings.Contains(s, "secret") || !strings.Contains(s, `xmlUrl="https://a.example/f"`) {
+			t.Errorf("section %q: %s", section, s)
+		}
 	}
 }

@@ -93,10 +93,12 @@ func feedInOutput(fc FeedConf, out *Output) bool {
 	return false
 }
 
+// feedOutline hides URL credentials: OPML files get shared.
 func feedOutline(fc FeedConf) Outline {
+	addr := PublicURL(fc.URL)
 	title := fc.Title
 	if title == "" {
-		title = fc.URL
+		title = addr
 	}
-	return Outline{Text: title, Title: title, Type: "rss", XMLURL: fc.URL}
+	return Outline{Text: title, Title: title, Type: "rss", XMLURL: addr}
 }
