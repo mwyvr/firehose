@@ -77,6 +77,16 @@ func describe(err error) (code, reason string) {
 	return internal, "unexpected error, see the log"
 }
 
+// challenged reports whether Cloudflare answered with its bot check.
+func challenged(resp *http.Response) bool { return resp.Header.Get("Cf-Mitigated") == "challenge" }
+
+// blockedByCloudflare reports whether Cloudflare, or a site behind it, refused
+// the request.
+func blockedByCloudflare(resp *http.Response) bool {
+	return challenged(resp) || resp.StatusCode == http.StatusForbidden &&
+		strings.EqualFold(resp.Header.Get("Server"), "cloudflare")
+}
+
 // httpError explains a response that is neither 2xx nor 304.
 func httpError(resp *http.Response) *firehose.Error {
 	msg := strings.TrimSpace("HTTP " + strconv.Itoa(resp.StatusCode) + " " + http.StatusText(resp.StatusCode))
@@ -84,11 +94,11 @@ func httpError(resp *http.Response) *firehose.Error {
 	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
 		code = firehose.ENOTFOUND
-	case resp.Header.Get("Cf-Mitigated") == "challenge":
+	case challenged(resp):
 		msg += ": stopped by Cloudflare's bot check"
 	case resp.StatusCode == http.StatusUnauthorized:
 		msg += ": needs a login"
-	case resp.StatusCode == http.StatusForbidden && strings.EqualFold(resp.Header.Get("Server"), "cloudflare"):
+	case blockedByCloudflare(resp):
 		msg += ": blocked, the site is behind Cloudflare"
 	case resp.StatusCode == http.StatusTooManyRequests:
 		msg += ": a longer fetch_every may help"

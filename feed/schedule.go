@@ -14,6 +14,10 @@ import (
 // maxWait bounds how long a Retry-After is honoured.
 const maxWait = 7 * 24 * time.Hour
 
+// blockedWait bounds the backoff after a Cloudflare block. Those come and go,
+// unlike a dead site.
+const blockedWait = 2 * time.Hour
+
 // schedule sets when res's feed is next due: after its fetch_every, any backoff,
 // and any wait the site asked for, whichever is longest.
 func (f *Fetcher) schedule(res *result) {
@@ -23,6 +27,9 @@ func (f *Fetcher) schedule(res *result) {
 		// Runs start at slightly different times; without some slack a feed
 		// due every 6 hours would often wait for a seventh.
 		wait = max(wait, every-min(every/10, 15*time.Minute))
+	}
+	if limit := now.Add(blockedWait); res.blocked && res.upd.NextEarliest.After(limit) {
+		res.upd.NextEarliest = &limit
 	}
 	next := now.Add(wait)
 	if wait > 0 && (res.upd.NextEarliest == nil || next.After(*res.upd.NextEarliest)) {

@@ -6,14 +6,41 @@ import (
 	"fmt"
 	"os"
 	"runtime/debug"
+	"strings"
 	"time"
 
+	"github.com/mwyvr/firehose"
 	"github.com/mwyvr/firehose/feed"
 	"github.com/mwyvr/firehose/render"
 	"github.com/mwyvr/firehose/sqlite"
 )
 
-func runGenerate(ctx context.Context, configPath string, force bool) (err error) {
+// findFeed returns the URL of the one configured feed that name picks out: its
+// URL, or any part of its URL or title.
+func findFeed(cfg *firehose.Config, name string) (string, error) {
+	var found []string
+	for _, fc := range cfg.Feeds {
+		if fc.URL == name {
+			return fc.URL, nil
+		}
+		text := strings.ToLower(firehose.PublicURL(fc.URL) + "\n" + fc.Title)
+		if strings.Contains(text, strings.ToLower(name)) {
+			found = append(found, fc.URL)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return "", fmt.Errorf("no feed in the config matches %q", firehose.PublicURL(name))
+	case 1:
+		return found[0], nil
+	}
+	for i, u := range found {
+		found[i] = firehose.PublicURL(u)
+	}
+	return "", fmt.Errorf("%q matches %d feeds:\n  %s", name, len(found), strings.Join(found, "\n  "))
+}
+
+func runGenerate(ctx context.Context, configPath string, force bool, only string) (err error) {
 	var outputDir string
 	defer func() {
 		if p := recover(); p != nil {
@@ -32,6 +59,11 @@ func runGenerate(ctx context.Context, configPath string, force bool) (err error)
 		return err
 	}
 	outputDir = cfg.Settings.OutputDir
+	if only != "" {
+		if only, err = findFeed(cfg, only); err != nil {
+			return err
+		}
+	}
 
 	db := sqlite.NewDB(cfg.Settings.CacheDB, cfg.Location)
 	if err := db.Open(ctx); err != nil {
@@ -52,6 +84,7 @@ func runGenerate(ctx context.Context, configPath string, force bool) (err error)
 	fetcher := feed.NewFetcher(cfg, feeds, items)
 	fetcher.Log = os.Stderr
 	fetcher.Force = force
+	fetcher.Only = only
 	if err := fetcher.Run(ctx); err != nil {
 		return err
 	}

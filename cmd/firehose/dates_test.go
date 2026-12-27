@@ -50,7 +50,7 @@ func withCache(t *testing.T, dir string, f func(*sqlite.DB)) {
 
 func runLocal(t *testing.T, path string) {
 	t.Helper()
-	if err := runGenerate(context.Background(), path, true); err != nil {
+	if err := runGenerate(context.Background(), path, true, ""); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
 }

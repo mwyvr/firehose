@@ -62,6 +62,9 @@ type Fetcher struct {
 	// Force ignores per-feed backoff gates: every feed is attempted now.
 	Force bool
 
+	// Only, when set, is the URL of the one feed to fetch, due or not.
+	Only string
+
 	hostLocks sync.Map // host -> *sync.Mutex, when PerHostSerial
 }
 
@@ -106,7 +109,8 @@ type result struct {
 	upd   firehose.FeedUpdate
 	err   error // classified failure; logged, never persisted
 
-	wait time.Duration // the site asked to be left alone this long
+	wait    time.Duration // the site asked to be left alone this long
+	blocked bool          // stopped by Cloudflare, which tends to pass
 
 	replace bool            // items replace what is stored for the feed
 	listed  map[string]bool // identities in the document, when replacing
@@ -121,7 +125,11 @@ func (f *Fetcher) Run(ctx context.Context) error {
 	// Force fetches every feed now, ignoring backoff gates — the debugging
 	// escape hatch. Conditional requests still apply: unchanged feeds 304
 	// cheaply, so force is polite too.
-	due, _, err := f.feeds.FindFeeds(ctx, firehose.FeedFilter{DueOnly: !f.Force})
+	filter := firehose.FeedFilter{DueOnly: !f.Force}
+	if f.Only != "" {
+		filter = firehose.FeedFilter{URL: &f.Only}
+	}
+	due, _, err := f.feeds.FindFeeds(ctx, filter)
 	if err != nil {
 		return err
 	}
@@ -151,7 +159,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 		}
 	}
 
-	workers := max(f.cfg.Fetch.Concurrency, 1)
+	workers := min(max(f.cfg.Fetch.Concurrency, 1), len(due))
 
 	jobs := make(chan *firehose.Feed)
 	results := make(chan result)

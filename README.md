@@ -77,6 +77,7 @@ firehose -config config.toml    # generate
 ```
 firehose               generate: fetch, cache, render, write (default)
 firehose -force        generate, ignoring backoff and fetch_every
+firehose -force FEED   the same for one feed: part of its URL or title
 firehose check         validate config + dry-run templates (no network)
 firehose test URL      diagnose one feed, verbose (-ua, -tz, -H "K: V")
 firehose export        feed list as OPML to stdout (-section NAME)

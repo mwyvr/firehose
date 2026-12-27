@@ -109,10 +109,10 @@ bump: need-host
 	ssh -t $(HOST) 'systemctl restart firehose.service \
 		&& systemctl status firehose.service --no-pager -n 0'
 
-# bypass systemd, force full refresh; run as the cache owner so root never
+# bypass systemd and fetch every feed now, or one: make force FEED=part-of-its-url. Run as the cache owner so root never
 # creates files the service cannot write
 force: need-host
-	ssh -t $(HOST) 'sudo -u "$$(stat -c %U /var/lib/firehose)" /usr/local/bin/firehose -force \
+	ssh -t $(HOST) 'sudo -u "$$(stat -c %U /var/lib/firehose)" /usr/local/bin/firehose -force $(if $(FEED),"$(FEED)") \
 		&& systemctl status firehose.service --no-pager -n 0'
 
 # recent service logs (journald). Passwordless without sudo once your user

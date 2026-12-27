@@ -32,14 +32,15 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("firehose", flag.ContinueOnError)
 	configPath := fs.String("config", "/etc/firehose/config.toml", "path to TOML config")
-	force := fs.Bool("force", false, "generate: fetch every feed now, ignoring backoff and fetch_every")
+	force := fs.Bool("force", false, "generate: fetch every feed now, ignoring backoff and fetch_every; with a feed's URL, or part of its URL or title, only that feed")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintf(fs.Output(), "firehose %s\n", firehose.Version)
 		_, _ = fmt.Fprint(fs.Output(), `usage: firehose [flags] [command]
 
 Fetches RSS/Atom feeds and writes static river-of-news HTML. With no command,
 runs a full generate pass: fetch -> cache -> render (atomic writes). With
--force, every feed is attempted now, ignoring failure backoff and fetch_every.
+-force, every feed is attempted now, ignoring failure backoff and fetch_every;
+-force FEED does so for one feed, named by part of its URL or title.
 
 commands:
   check     validate config and dry-run templates (no network, no cache)
@@ -79,11 +80,14 @@ flags:
 		case "test":
 			return runTest(ctx, *configPath, fs.Args()[1:])
 		default:
+			if *force && fs.NArg() == 1 {
+				return runGenerate(ctx, *configPath, true, cmd)
+			}
 			fs.Usage()
 			return fmt.Errorf("unknown subcommand %q", cmd)
 		}
 	}
-	return runGenerate(ctx, *configPath, *force)
+	return runGenerate(ctx, *configPath, *force, "")
 }
 
 // loadAndReport loads config and prints warnings to stderr (the root package

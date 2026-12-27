@@ -72,7 +72,7 @@ func generate(t *testing.T, dir string, urls ...string) {
 	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runGenerate(context.Background(), path, true); err != nil {
+	if err := runGenerate(context.Background(), path, true, ""); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
 }
@@ -193,7 +193,7 @@ func TestHealthPageSaysWhy(t *testing.T) {
 	}
 	s.status = 0
 	generate(t, dir, s.URL+"/new")
-	if got := page(t, dir, "firehose.html"); strings.Contains(got, "403") {
+	if got := page(t, dir, "firehose.html"); strings.Contains(got, "HTTP 403") {
 		t.Error("reason outlived the failure")
 	}
 }
@@ -227,7 +227,7 @@ func TestHealthPageExplainsEmptyFeeds(t *testing.T) {
 			t.Fatal(err)
 		}
 		for range 3 {
-			if err := runGenerate(context.Background(), path, true); err != nil {
+			if err := runGenerate(context.Background(), path, true, ""); err != nil {
 				t.Fatal(err)
 			}
 			got := page(t, dir, "firehose.html")
@@ -257,7 +257,7 @@ func TestFetchEverySkipsRunsAndHintClears(t *testing.T) {
 		}
 		fetches = 0
 		for range 2 {
-			if err := runGenerate(context.Background(), path, false); err != nil {
+			if err := runGenerate(context.Background(), path, false, ""); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -269,5 +269,42 @@ func TestFetchEverySkipsRunsAndHintClears(t *testing.T) {
 	}
 	if got := run(`fetch_every = "6h"`); fetches != 1 || strings.Contains(got, hint) {
 		t.Errorf("fetch_every: %d fetches, hint %v", fetches, strings.Contains(got, hint))
+	}
+}
+
+func TestForceOneFeed(t *testing.T) {
+	hits := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits[r.URL.Path]++
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	conf := fmt.Sprintf("[settings]\noutput_dir = %q\ncache_db = %q\n[[output]]\nname = \"all\"\nfile = \"index.html\"\n"+
+		"[[feed]]\nurl = \"%s/peace\"\ntitle = \"Local News\"\n[[feed]]\nurl = \"%s/world\"\n",
+		dir, filepath.Join(dir, "cache.db"), srv.URL, srv.URL)
+	if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		args         []string
+		peace, world int
+		ok           bool
+	}{
+		{nil, 1, 1, true},
+		{nil, 1, 1, true}, // both in backoff
+		{[]string{"-force", "peace"}, 2, 1, true},
+		{[]string{"-force", "local news"}, 3, 1, true},
+		{[]string{"-force", srv.URL + "/world"}, 3, 2, true},
+		{[]string{"-force", "http"}, 3, 2, false}, // both match
+		{[]string{"-force", "nosuch"}, 3, 2, false},
+		{[]string{"peace"}, 3, 2, false}, // not without -force
+		{[]string{"-force"}, 4, 3, true},
+	} {
+		err := run(context.Background(), append([]string{"-config", path}, x.args...))
+		if (err == nil) != x.ok || hits["/peace"] != x.peace || hits["/world"] != x.world {
+			t.Errorf("%q: %v, fetched %v", x.args, err, hits)
+		}
 	}
 }

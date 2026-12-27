@@ -71,6 +71,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 		return res
 
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
+		res.blocked = blockedByCloudflare(resp)
 		return fail(httpError(resp))
 	}
 

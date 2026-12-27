@@ -115,6 +115,8 @@ You can also force a run at any time:
 
 ```sh
 sudo -u firehose firehose -config /etc/firehose/config.toml -force
+# or just one feed, named by part of its URL or title
+sudo -u firehose firehose -config /etc/firehose/config.toml -force example
 ```
 
 Or, to run `firehose` without a sudo password prompt:

@@ -10,6 +10,7 @@ Features:
   when it has published nothing new.
 - `fetch_every` spaces out fetches of one feed. A wait that a busy site asks for
   is obeyed, and the health page notes a feed that asks for longer gaps.
+- `firehose -force FEED` retries one feed, named by part of its URL or title.
 - Changed feed settings (filters, selectors, timezone, cache_retention) now apply
   to stories already stored.
 - Podcast episodes and changelog entries that link to one page all show.
@@ -42,6 +43,9 @@ Fetching:
 - A failed cache write leaves the feed to be fetched again.
 - The newest of several entries sharing a GUID is kept.
 - Highlighting stops after 5 seconds per feed; the remaining code stays plain.
+- Cloudflare blocks, which tend to pass, are retried within 2 hours, or after
+  fetch_every if that is longer.
+- A huge fetch.concurrency starts no more workers than there are feeds.
 - per_host_serial ignores the case of host names.
 - cache_db paths may contain `#`, `?`, and `%`.
 

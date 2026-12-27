@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -40,10 +41,16 @@ func TestSchedule(t *testing.T) {
 		{"told a time", 503, retry(time.Now().Add(5 * time.Hour).UTC().Format(http.TimeFormat)), 0, 299 * time.Minute, 5 * time.Hour},
 		{"short wait keeps backoff", 429, retry("5"), 0, 59 * time.Minute, time.Hour},
 		{"absurd wait is capped", 429, retry("999999999"), 0, maxWait - time.Minute, maxWait},
+		{"dead site after many failures", 500, nil, 0, 24*time.Hour - time.Minute, 24 * time.Hour},
+		{"Cloudflare after many failures", 403, http.Header{"Server": {"cloudflare"}}, 0, 119 * time.Minute, 2 * time.Hour},
+		{"Cloudflare with fetch_every after many failures", 403, http.Header{"Cf-Mitigated": {"challenge"}}, 4 * time.Hour, 3*time.Hour + 44*time.Minute, 4 * time.Hour},
 		{"nonsense is ignored", 429, retry("soon"), 0, 59 * time.Minute, time.Hour},
 	} {
 		status, header = x.status, x.header
 		fd := &firehose.Feed{ID: 1, URL: srv.URL}
+		if strings.HasSuffix(x.name, "after many failures") {
+			fd.FailCount = 9
+		}
 		h := newHarness(t, []*firehose.Feed{fd})
 		h.fetcher.cfg.Feeds = []firehose.FeedConf{{URL: srv.URL, FetchEvery: firehose.Duration(x.every)}}
 		if err := h.fetcher.Run(context.Background()); err != nil {
@@ -102,5 +109,20 @@ func TestRefusalWording(t *testing.T) {
 		if got := httpError(&http.Response{StatusCode: x.status, Header: x.header}); !strings.Contains(got.Message, x.want) {
 			t.Errorf("%d: %s", x.status, got.Message)
 		}
+	}
+}
+
+func TestWorkersBoundedByFeeds(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if n := runtime.NumGoroutine(); n > 1000 {
+			t.Errorf("%d goroutines for one feed", n)
+		}
+		_, _ = w.Write([]byte(rssBody("https://x.example")))
+	}))
+	defer srv.Close()
+	h := newHarness(t, []*firehose.Feed{{ID: 1, URL: srv.URL}})
+	h.fetcher.cfg.Fetch.Concurrency = 50000
+	if err := h.fetcher.Run(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }

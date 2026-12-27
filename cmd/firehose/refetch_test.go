@@ -63,7 +63,7 @@ func pass(t *testing.T, dir, feed string) string {
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runGenerate(context.Background(), path, true); err != nil {
+	if err := runGenerate(context.Background(), path, true, ""); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
 	return page(t, dir, "index.html")
