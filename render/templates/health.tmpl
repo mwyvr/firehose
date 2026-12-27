@@ -31,7 +31,7 @@
 {{- range .Feeds}}
 <tr class="{{if .Erroring}}health--bad{{else if .Quiet}}health--quiet{{end}}">
 <td><span class="health__title">{{.Title}}</span><br><span class="health__url">{{.URL}}</span>{{if .Categories}}<br><span class="health__cats">{{.Categories}}</span>{{end}}</td>
-<td>{{if .Status}}{{.Status}}{{else}}ok{{end}}{{if and .Status .Reason}}<br><span class="health__reason">{{.Reason}}</span>{{end}}</td>
+<td>{{if .Status}}{{.Status}}{{else}}ok{{end}}{{if .Reason}}<br><span class="health__reason">{{.Reason}}</span>{{end}}</td>
 <td title="in window / cached">{{.Shown}} / {{.Cached}}</td>
 <td>{{.FailCount}}</td>
 <td>{{template "cell" .LastFetched}}</td>

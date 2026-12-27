@@ -18,7 +18,7 @@ type healthRow struct {
 	URL          string
 	Categories   string // pre-joined, subtle section reminder
 	Status       string
-	Reason       string // why the last fetch failed
+	Reason       string // why the last fetch failed, or why nothing shows
 	FailCount    int
 	LastFetched  timeCell
 	LastSuccess  timeCell
@@ -91,6 +91,11 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		if f.CanonicalURL != f.URL {
 			row.MovedTo = firehose.PublicURL(f.CanonicalURL)
 		}
+		if !row.Erroring && (row.Shown > 0 || f.LastFetched.IsZero()) {
+			row.Reason = ""
+		} else if !row.Erroring && (row.Reason == "" || row.Cached > 0) {
+			row.Reason = "nothing from the last " + days(r.cfg.WindowFor(byID[f.ID]))
+		}
 		if row.Title == "" {
 			row.Title = row.URL
 		}
@@ -105,6 +110,18 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		return firehose.Errorf(firehose.EINTERNAL, "render: %s: %v", out.File, err)
 	}
 	return atomicWrite(filepath.Join(r.cfg.Settings.OutputDir, out.File), buf.Bytes())
+}
+
+// days words a window, in days when it is a whole number of them.
+func days(d time.Duration) string {
+	const day = 24 * time.Hour
+	switch {
+	case d == day:
+		return "day"
+	case d%day == 0:
+		return fmt.Sprintf("%d days", d/day)
+	}
+	return fmt.Sprintf("%.4g hours", d.Hours())
 }
 
 // timeCell renders an operational timestamp as a <time datetime> so the

@@ -53,7 +53,8 @@ func itemsOf(t *testing.T, items string, strip ...string) []*firehose.Item {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewFetcher(testConfig(), nil, nil).convert(&firehose.Feed{}, "https://x.example/", parsed, time.Now(), groups)
+	got, _ := NewFetcher(testConfig(), nil, nil).convert(&firehose.Feed{}, "https://x.example/", parsed, time.Now(), groups)
+	return got
 }
 
 func TestTitleEntities(t *testing.T) {

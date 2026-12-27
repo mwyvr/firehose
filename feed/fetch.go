@@ -60,7 +60,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	case resp.StatusCode == http.StatusNotModified:
 		// Unchanged: a successful contact. Reset failure state, stamp the
 		// fetch; LastSuccess (last fetch that produced items) is untouched.
-		res.upd = success(now, false)
+		res.upd = unchanged(fd, now)
 		persistRedirect(&res.upd, fd, redirect.allPermanent, redirect.finalURL)
 		return res
 
@@ -128,8 +128,13 @@ func (t *trackedReader) Read(p []byte) (int, error) {
 func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time.Time, strip []cascadia.SelectorGroup) {
 	fd := res.feed
 	// base ends up in published links, so it must not carry credentials.
-	res.items = f.convert(fd, firehose.PublicURL(base), parsed, now, strip)
-	res.upd = success(now, len(res.items) > 0)
+	items, skipped := f.convert(fd, firehose.PublicURL(base), parsed, now, strip)
+	res.items = items
+	res.upd = success(now, len(items) > 0)
+	if len(items) == 0 {
+		note := nothingKept(len(parsed.Items), skipped)
+		res.upd.LastError = &note
+	}
 	key := f.settingsKey(fd)
 	changed := key != fd.SettingsKey
 	persistSelfTitle(&res.upd, fd, parsed, changed)
@@ -321,6 +326,15 @@ func success(now time.Time, producedItems bool) firehose.FeedUpdate {
 	}
 	if producedItems {
 		upd.LastSuccess = &now
+	}
+	return upd
+}
+
+// unchanged is success for a 304. What the last document brought still holds.
+func unchanged(fd *firehose.Feed, now time.Time) firehose.FeedUpdate {
+	upd := success(now, false)
+	if fd.LastStatus == "" {
+		upd.LastError = nil
 	}
 	return upd
 }

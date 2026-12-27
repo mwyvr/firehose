@@ -39,7 +39,7 @@ func TestRelativeItemLink(t *testing.T) {
 		Enclosures:  []*gofeed.Enclosure{{URL: "pic.jpg", Type: "image/jpeg"}},
 	}}}
 	f := NewFetcher(testConfig(), nil, nil)
-	items := f.convert(&firehose.Feed{}, "https://feed.example/feed.xml", parsed, now, nil)
+	items, _ := f.convert(&firehose.Feed{}, "https://feed.example/feed.xml", parsed, now, nil)
 	if len(items) != 1 {
 		t.Fatalf("want 1 item, got %d", len(items))
 	}

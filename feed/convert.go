@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -17,19 +18,22 @@ import (
 // document came from; relative links resolve against it. Entries older than the
 // retention cutoff, without any dedupe identity, or rejected by the feed's
 // keyword filters produce nothing; one bad entry never affects its
-// neighbors. Of entries sharing a GUID, the newest is kept.
-func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, now time.Time, strip []cascadia.SelectorGroup) []*firehose.Item {
+// neighbors. Of entries sharing a GUID, the newest is kept. It also counts the
+// entries skipped, by reason.
+func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, now time.Time, strip []cascadia.SelectorGroup) ([]*firehose.Item, map[skip]int) {
 	loc := feedLocation(fd.Timezone)
 	cutoff := now.Add(-f.cfg.Settings.CacheRetention.D())
 	items := make([]*firehose.Item, 0, len(parsed.Items))
 	byGUID := make(map[string]int, len(parsed.Items))
 	budget := highlightBudget
+	skipped := map[skip]int{}
 	for _, entry := range parsed.Items {
 		if entry == nil {
 			continue
 		}
-		item := f.itemFromEntry(fd, base, entry, now, cutoff, strip, loc, &budget)
+		item, why := f.itemFromEntry(fd, base, entry, now, cutoff, strip, loc, &budget)
 		if item == nil {
+			skipped[why]++
 			continue
 		}
 		if i, dup := byGUID[item.GUID]; dup {
@@ -41,10 +45,36 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 		byGUID[item.GUID] = len(items)
 		items = append(items, item)
 	}
-	return items
+	return items, skipped
 }
 
-// itemFromEntry converts one entry, or returns nil to skip it. The content
+// skip is why an entry was not kept.
+type skip int
+
+const (
+	skipOld skip = iota
+	skipFiltered
+	skipUnusable
+)
+
+// nothingKept says why a document of total entries produced no items.
+func nothingKept(total int, skipped map[skip]int) string {
+	if total == 0 {
+		return "the feed has no entries"
+	}
+	var why []string
+	for _, s := range []struct {
+		kind skip
+		text string
+	}{{skipFiltered, "filtered out"}, {skipOld, "older than cache_retention"}, {skipUnusable, "without a title or link"}} {
+		if n := skipped[s.kind]; n > 0 {
+			why = append(why, fmt.Sprintf("%d %s", n, s.text))
+		}
+	}
+	return "no entries kept: " + strings.Join(why, ", ")
+}
+
+// itemFromEntry converts one entry, or returns nil and why it is skipped. The content
 // pipeline order:
 //
 //	select body -> sanitize -> typography -> highlight -> filters
@@ -53,14 +83,14 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 // HTML); typography and highlight both refuse to touch code, which only
 // works on a parsed-and-normalized tree; filters match against the final
 // text a reader would see.
-func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location, budget *time.Duration) *firehose.Item {
+func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location, budget *time.Duration) (*firehose.Item, skip) {
 	published, undated := publishedTime(entry, now, loc)
 	if published.Before(cutoff) {
-		return nil // would be purged immediately; skip the work
+		return nil, skipOld // would be purged immediately; skip the work
 	}
 	guid := entryGUID(entry)
 	if guid == "" {
-		return nil // nothing to dedupe on; unusable entry
+		return nil, skipUnusable // nothing to dedupe on
 	}
 
 	raw, summaryRaw, fullContent := selectBody(entry)
@@ -76,7 +106,7 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 	title := plainTitle(entry.Title)
 
 	if skipByFilters(fd, title, clean, summary, link) {
-		return nil
+		return nil, skipFiltered
 	}
 
 	return &firehose.Item{
@@ -94,7 +124,7 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 		WordCount:   words,
 		FetchedAt:   now.UTC(),
 		Undated:     undated,
-	}
+	}, 0
 }
 
 // plainTitle decodes the entities left in a title that a feed wrote as HTML.

@@ -21,6 +21,7 @@
 - check rejects rewrite_host values that are not hostnames, and blank categories.
 - Blank include keywords are ignored.
 - The health page and firehose test say why a feed failed, not just "internal".
+- The health page also says why a working feed shows nothing.
 - firehose test shows the redirects that led to a failure.
 - css_url = "" loads no remote fonts.
 

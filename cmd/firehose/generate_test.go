@@ -197,3 +197,44 @@ func TestHealthPageSaysWhy(t *testing.T) {
 		t.Error("reason outlived the failure")
 	}
 }
+
+// A feed that loads but shows nothing says why, also after a 304.
+func TestHealthPageExplainsEmptyFeeds(t *testing.T) {
+	item := func(title string, age time.Duration) string {
+		return fmt.Sprintf(`<item><guid>%s</guid><title>%s</title><pubDate>%s</pubDate></item>`,
+			title, title, time.Now().Add(-age).Format(time.RFC1123Z))
+	}
+	const day = 24 * time.Hour
+	for _, x := range []struct{ name, items, want string }{
+		{"empty", "", "the feed has no entries"},
+		{"skipped", item("advert", day) + item("ancient", 90*day), "no entries kept: 1 filtered out, 1 older than cache_retention"},
+		{"window", item("stale", 20*day), "nothing from the last 14 days"},
+		{"fine", item("fresh", day) + item("advert", day), ""},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("If-None-Match") != "" {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("ETag", `"1"`)
+			_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>T</title>%s</channel></rss>`, x.items)
+		}))
+		dir := t.TempDir()
+		path := filepath.Join(dir, "config.toml")
+		conf := fmt.Sprintf("[settings]\noutput_dir = %q\ncache_db = %q\n[[output]]\nname = \"all\"\nfile = \"index.html\"\n[[feed]]\nurl = %q\nexclude = [\"advert\"]\n",
+			dir, filepath.Join(dir, "cache.db"), srv.URL)
+		if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 {
+			if err := runGenerate(context.Background(), path, true); err != nil {
+				t.Fatal(err)
+			}
+			got := page(t, dir, "firehose.html")
+			if !strings.Contains(got, x.want) || strings.Contains(got, "health__reason") != (x.want != "") {
+				t.Errorf("%s: %q missing or unexpected reason", x.name, x.want)
+			}
+		}
+		srv.Close()
+	}
+}
