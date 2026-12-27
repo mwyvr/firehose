@@ -10,7 +10,6 @@
   - [Examples](#examples)
   - [Quick start](#quick-start)
   - [Deployment](#deployment)
-  - [Changelog](#changelog)
   - [Future](#future)
   - [License](#license)
 
@@ -96,10 +95,6 @@ open build/dev/index.html   # build/dev/firehose.html = health page
 `firehose` generates static HTML to serve up via the local or remote web
 server infrastructure you already have in place. See examples and more in
 [docs/deploy.md](docs/deploy.md).
-
-## Changelog
-
-See [CHANGES.md](CHANGES.md).
 
 ## Future
 
