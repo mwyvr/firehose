@@ -120,3 +120,59 @@ func TestUndatedKeepsFirstSeen(t *testing.T) {
 		t.Error("an entry the feed dropped must still be purged")
 	}
 }
+
+func TestFutureDatesCountAsNone(t *testing.T) {
+	dir := t.TempDir()
+	entry := func(guid string, ahead time.Duration) string {
+		return fmt.Sprintf(`<item><title>%[1]s</title><guid>%[1]s</guid><pubDate>%[2]s</pubDate></item>`,
+			guid, time.Now().UTC().Add(ahead).Format(time.RFC1123Z))
+	}
+	feed := entry("far", 5*365*24*time.Hour) + entry("near", 20*time.Hour)
+	writeLocalFeed(t, dir, feed)
+	cfg := writeLocalConfig(t, dir, "")
+	runLocal(t, cfg)
+
+	first, _ := storedDate(t, dir, "far")
+	if d := time.Since(first); d < 0 || d > time.Minute {
+		t.Errorf("far: stored as %v, want the fetch time", first)
+	}
+	if at, _ := storedDate(t, dir, "near"); time.Until(at) < 19*time.Hour {
+		t.Errorf("near: stored as %v, want the feed's date", at)
+	}
+
+	writeLocalFeed(t, dir, feed)
+	runLocal(t, cfg)
+	if at, _ := storedDate(t, dir, "far"); !at.Equal(first) {
+		t.Errorf("far: re-dated to %v, want %v", at, first)
+	}
+}
+
+func TestStoredFutureDatesHeal(t *testing.T) {
+	dir := t.TempDir()
+	writeLocalFeed(t, dir, `<item><title>a</title><guid>a</guid></item><item><title>b</title><guid>b</guid></item>`)
+	cfg := writeLocalConfig(t, dir, "")
+	runLocal(t, cfg)
+	fetched := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	near := fetched.Add(20 * time.Hour)
+	withCache(t, dir, func(db *sqlite.DB) {
+		for _, q := range []struct {
+			sql  string
+			args []any
+		}{
+			{`UPDATE item SET published = ?, fetched_at = ?, undated = 0`, []any{near, fetched}},
+			{`UPDATE item SET published = ? WHERE guid = 'a'`, []any{fetched.AddDate(5, 0, 0)}},
+			{`DELETE FROM schema_migrations WHERE name = '0005_future_dates.sql'`, nil},
+		} {
+			if _, err := db.Exec(q.sql, q.args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	runLocal(t, cfg)
+	if at, _ := storedDate(t, dir, "a"); !at.Equal(fetched) {
+		t.Errorf("a: %v, want %v", at, fetched)
+	}
+	if at, _ := storedDate(t, dir, "b"); !at.Equal(near) {
+		t.Errorf("b: %v, want %v", at, near)
+	}
+}

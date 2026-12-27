@@ -148,8 +148,9 @@ func (f *Fetcher) renderVoice(raw, summaryRaw, base string, strip []cascadia.Sel
 // finally to the fetch time (an undated item is treated as new).
 func publishedTime(entry *gofeed.Item, now time.Time, loc *time.Location) (published time.Time, undated bool) {
 	// A year past 9999 (an offset can push 9999-12-31 there) cannot be read
-	// back from the cache, so such a date counts as no date.
-	if t, tier := resolvePublished(entry, loc); tier != DateNone && t.UTC().Year() <= 9999 {
+	// back from the cache, and one well ahead would head the river until then,
+	// so such dates count as no date. A day allows for clocks and time zones.
+	if t, tier := resolvePublished(entry, loc); tier != DateNone && !t.After(now.Add(24*time.Hour)) {
 		return t, false
 	}
 	return now, true
