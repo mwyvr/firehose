@@ -57,6 +57,10 @@ func (c *Config) Validate() error {
 	// Collect the set of categories any output selects, and detect an ALL
 	// river. Validate per-output fields and duplicate output files.
 	seenFile := map[string]string{} // file -> output name
+	cacheFile := s.cacheInOutputDir()
+	if reservedFiles[cacheFile] {
+		return Errorf(EINVALID, "settings.cache_db %q is a file firehose writes to output_dir", s.CacheDB)
+	}
 	seenName := map[string]bool{}
 	selected := map[string]bool{} // categories covered by some output
 	haveAll := false
@@ -84,6 +88,9 @@ func (c *Config) Validate() error {
 		}
 		if reservedFiles[target] {
 			return Errorf(EINVALID, "output %q: file %q is written by firehose itself", o.Name, o.File)
+		}
+		if target == cacheFile {
+			return Errorf(EINVALID, "output %q: file %q would overwrite cache_db", o.Name, o.File)
 		}
 		seenFile[target] = o.Name
 
@@ -187,6 +194,27 @@ func (c *Config) Validate() error {
 	}
 
 	return nil
+}
+
+// cacheInOutputDir is cache_db relative to output_dir, or "" if unknown.
+func (s Settings) cacheInOutputDir() string {
+	name, _, _ := strings.Cut(strings.TrimPrefix(s.CacheDB, "file:"), "?")
+	if !strings.HasPrefix(s.CacheDB, "file:") {
+		name = s.CacheDB
+	}
+	dir, err := filepath.Abs(s.OutputDir)
+	if err != nil {
+		return ""
+	}
+	db, err := filepath.Abs(name)
+	if err != nil {
+		return ""
+	}
+	rel, err := filepath.Rel(dir, db)
+	if err != nil {
+		return ""
+	}
+	return rel
 }
 
 // validCategory reports whether the cache, which stores a feed's categories one

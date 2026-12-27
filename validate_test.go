@@ -203,3 +203,24 @@ func TestRewriteHostWantsBareHostnames(t *testing.T) {
 		}
 	}
 }
+
+func TestOutputsSpareTheCache(t *testing.T) {
+	for _, x := range []struct {
+		cache, file string
+		ok          bool
+	}{
+		{"/out/cache.db", "cache.db", false},
+		{"/out/sub/../cache.db", "/cache.db", false},
+		{"file:/out/cache.db?mode=rwc", "cache.db", false},
+		{"/out/style.css", "index.html", false},
+		{"/var/cache.db", "cache.db", true},
+		{"/out/cache.db", "index.html", true},
+	} {
+		c := DefaultConfig()
+		c.Settings.OutputDir, c.Settings.CacheDB = "/out", x.cache
+		c.Outputs = []OutputConf{{Name: "all", File: x.file}}
+		if err := c.Validate(); (err == nil) != x.ok {
+			t.Errorf("cache %s, file %s: %v", x.cache, x.file, err)
+		}
+	}
+}
