@@ -131,13 +131,18 @@ func absoluteLink(link, baseURL string) string {
 // truncating the full body.
 func selectBody(entry *gofeed.Item) (raw, summaryRaw string, fullContent bool) {
 	raw = entry.Content
-	fullContent = raw != ""
-	if raw == "" {
+	fullContent = !blankHTML(raw) // some feeds send an empty shell
+	if !fullContent {
 		raw = entry.Description
 	} else {
 		summaryRaw = entry.Description
 	}
 	return raw, summaryRaw, fullContent
+}
+
+// blankHTML reports whether a fragment has neither text nor an image.
+func blankHTML(fragment string) bool {
+	return strings.TrimSpace(textContent(fragment)) == "" && firstImgSrc(fragment) == ""
 }
 
 // renderVoice runs the one-voice content pipeline over a body and its

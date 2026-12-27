@@ -11,7 +11,7 @@
 - The health page marks a feed quiet when it has published nothing new.
 - Excerpts skip image-only summaries and show an ellipsis only when cut.
 - Custom note_template schemes work, as do pages in subdirectories.
-- check rejects output files outside output_dir.
+- check rejects output files outside output_dir, or that would overwrite cache_db.
 - Stories with unusable links show as plain titles.
 - export, init, and version reject extra arguments; help lists the test -tz flag.
 - export -h and test -h no longer exit with an error.
@@ -36,6 +36,7 @@ fix: one bad feed date no longer stops every run
 - media:thumbnail images are used as lead images.
 - Lead images skip blank and unusable addresses, and any that strip_selectors removed.
 - Titles no longer show HTML entities.
+- Blank full text falls back to the summary.
 - Headings and div blocks no longer run into the text after them.
 - Links and images with a space in the address are kept.
 - Entries nested too deeply keep only their text, so they can't break the page.

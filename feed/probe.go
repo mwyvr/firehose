@@ -36,8 +36,7 @@ type Probe struct {
 	FeedTitle   string
 	ItemCount   int
 	// Date visibility: how every item's published time resolved. Unparsed
-	// items fall to the fetch-time fallback and may never age out of the
-	// display window — the probe's job is to say so at onboarding.
+	// items are dated by their first fetch, which the probe says at onboarding.
 	DatesFeed     int
 	DatesRescued  int
 	DatesUnparsed int
@@ -187,21 +186,14 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 
 	if len(parsed.Items) > 0 && parsed.Items[0] != nil {
 		it := parsed.Items[0]
-		raw := it.Content
-		full := raw != ""
-		if raw == "" {
-			raw = it.Description
-		}
+		raw, summaryRaw, full := selectBody(it)
 		link := absoluteLink(it.Link, feedURL)
 		base := link
 		if base == "" {
 			base = feedURL
 		}
 		clean, words := sanitize(raw, base, nil)
-		summary := ""
-		if full {
-			summary, _ = sanitize(it.Description, base, nil)
-		}
+		summary, _ := sanitize(summaryRaw, base, nil)
 		lead := leadImage(it, clean, summary, base)
 		published, tier := resolvePublished(it, loc)
 		p.First = &ProbeItem{

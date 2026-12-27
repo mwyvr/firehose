@@ -104,3 +104,16 @@ func TestLeadImageSkipsUnusable(t *testing.T) {
 		t.Errorf("upper case: got %q", got)
 	}
 }
+
+func TestBlankContentFallsBackToSummary(t *testing.T) {
+	for _, blank := range []string{" ", "&nbsp;", "<p> </p>"} {
+		items := `<item><guid>1</guid><description>useful</description><content:encoded><![CDATA[` + blank + `]]></content:encoded></item>`
+		if got := itemsOf(t, items)[0]; got.BodyHTML != "useful" || got.FullContent {
+			t.Errorf("%q: body %q, full %v", blank, got.BodyHTML, got.FullContent)
+		}
+	}
+	got := itemsOf(t, `<item><guid>1</guid><description>d</description><content:encoded><![CDATA[<img src="/a.png">]]></content:encoded></item>`)[0]
+	if !got.FullContent {
+		t.Error("an image alone is content")
+	}
+}
