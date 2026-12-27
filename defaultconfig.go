@@ -100,7 +100,8 @@ accept_language = %q     # browsers always send it; absence is a bot tell
 # Webfonts load from a remote stylesheet by default (Google Fonts, covering
 # the default families below). To self-host instead, set the src lines — a
 # remote stylesheet is then no longer defaulted. If you change the families,
-# change css_url to match (or self-host).
+# change css_url to match (or self-host). Set css_url = "" to load no remote
+# fonts: readers then see their own Georgia and system fonts.
 content_family  = %q
 chrome_family   = %q
 css_url         = %q

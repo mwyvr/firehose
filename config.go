@@ -79,6 +79,9 @@ type FontConfig struct {
 	// remote stylesheet is defaulted.
 	ContentSrc string `toml:"content_src"`
 	ChromeSrc  string `toml:"chrome_src"`
+
+	// noRemote is set by an explicitly empty css_url.
+	noRemote bool
 }
 
 // OutputConf is a configured section/river.
@@ -152,6 +155,8 @@ func LoadConfig(path string) (*Config, error) {
 	if err != nil {
 		return nil, Errorf(EINVALID, "decoding config %s: %v", path, err)
 	}
+	cfg.Fonts.noRemote = md.IsDefined("fonts", "css_url") && cfg.Fonts.CSSURL == ""
+
 	// misspelled or unknown keys are not fatal
 	for _, key := range md.Undecoded() {
 		cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("unknown config key %q", key.String()))
@@ -206,12 +211,13 @@ func (c *Config) FeedConfByURL() map[string]FeedConf {
 
 // FontsCSSURL resolves the remote font stylesheet at runtime. Self-hosted
 // sources switch the default one off, including where a config written by
-// `firehose init` spells it out; a different css_url is the operator's choice.
+// `firehose init` spells it out; a different css_url is the operator's choice,
+// and so is an empty one: no remote fonts at all.
 func (c *Config) FontsCSSURL() string {
 	switch {
 	case c.Fonts.CSSURL != "" && c.Fonts.CSSURL != defaultFontsCSSURL:
 		return c.Fonts.CSSURL
-	case c.Fonts.ContentSrc != "" || c.Fonts.ChromeSrc != "":
+	case c.Fonts.noRemote || c.Fonts.ContentSrc != "" || c.Fonts.ChromeSrc != "":
 		return ""
 	}
 	return defaultFontsCSSURL

@@ -282,3 +282,21 @@ func TestSelfHostedFontsWithExplicitCSSURL(t *testing.T) {
 		t.Errorf("chosen stylesheet dropped: %q", got)
 	}
 }
+
+func TestEmptyFontsCSSURLMeansNone(t *testing.T) {
+	cfg, err := LoadConfig(writeConfig(t, `
+[fonts]
+css_url = ""
+
+[[output]]
+name = "all"
+file = "index.html"
+categories = ["*"]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.FontsCSSURL(); got != "" {
+		t.Errorf("got %q", got)
+	}
+}
