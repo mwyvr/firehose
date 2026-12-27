@@ -1,4 +1,6 @@
-# UNRELEASED
+# CHANGE LOG
+
+## v0.3.0:
 
 **Upgrading**: run `firehose check` first; it rejects more bad configs than
 before. The first run migrates the cache and fetches every feed in full once.
