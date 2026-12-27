@@ -19,10 +19,12 @@
 - Pages without a title use the output's name.
 - firehose test hides the user name and password in a feed URL.
 - check rejects rewrite_host values that are not hostnames, and blank categories.
+- Blank include keywords are ignored.
 
 fix: one bad feed date no longer stops every run
 
 - Undated stories keep their first-seen date.
+- Dates more than a day ahead count as undated, so they no longer stick to the top.
 - Login headers stay with the configured site after a redirect.
 - Feeds fall back to the configured address when a redirect target keeps failing.
 - Feed timezones apply to every date without a zone.
@@ -96,3 +98,11 @@ Deliberately unchanged: the 2022 and 2020 fixtures (they exist to be
 dropped by retention) and the parse-tier tables (no storage, no clock).
 
 Applies on top of your local kid v2 bump; test files only.
+
+## Earlier:
+
+- v0.2.3, 2026-07-15: improve filters and cleanup
+- v0.2.2, 2026-07-14: Add per-feed source url hostname rewrite
+- v0.2.1, 2026-07-13: Fix a miss: make categories case-insensitive
+- v0.2.0, 2026-07-13: Cross-feed dedupe with "also via" attribution; per-feed `display_window`
+- v0.1.0, 2026-07-12: Eat my own dog food initial beta release.

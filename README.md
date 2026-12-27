@@ -79,11 +79,7 @@ server infrastructure you already have in place. See examples and more in
 
 ## Changelog
 
-- v0.2.3, 2026-07-15: improve filters and cleanup
-- v0.2.2, 2026-07-14: Add per-feed source url hostname rewrite
-- v0.2.1, 2026-07-13: Fix a miss: make categories case-insensitive
-- v0.2.0, 2026-07-13: Cross-feed dedupe with "also via" attribution; per-feed `display_window`
-- v0.1.0, 2026-07-12: Eat my own dog food initial beta release.
+See [CHANGES.md](CHANGES.md).
 
 ## Future
 
