@@ -5,6 +5,7 @@
 <!--toc:start-->
 
 - [firehose](#firehose)
+  - [Features](#features)
   - [Install](#install)
   - [Examples](#examples)
   - [Quick start](#quick-start)
@@ -16,16 +17,35 @@
 <!--toc:end-->
 
 `firehose` is an RSS/Atom feed aggregator and static HTML generator that renders
-your chosen feeds as a single reverse-chronological _river of news_. Inbound
-feed content is sanitized for safety, typography is normalized, and the layout
-and styling are kept deliberately simple to favor reading on small and larger
-devices alike.
+your chosen feeds as a reverse-chronological _river of news_: one page for
+everything, plus a page for each section you define, linked by a simple menu.
+Inbound feed content is sanitized for safety, typography is normalized, and the
+layout and styling are kept deliberately simple to favour reading on small and
+larger devices alike.
 
 `firehose` runs as a batch job — fetch, render, write, exit — typically from
 a systemd timer or cron. Nothing stays resident and nothing listens on a port.
 Deploy locally or remote using the web infrastructure you already have.
 
 Why the name? Think _drinking from a fire hose_.
+
+## Features
+
+- **Sections**: sort feeds into categories, and give each section its own page
+  and menu entry. A feed can appear in several.
+- **One story, once**: the same story from several feeds shows once, with the
+  others credited as "also via".
+- **As much as you want to read**: titles, excerpts, full text, or excerpts that
+  expand in place, set overall, per section, or per feed.
+- **Filters**: keep or drop stories by keyword or link, and strip unwanted
+  page elements from a feed.
+- **Easy on the eyes**: light and dark themes, reading times, highlighted code,
+  and a "you were here" marker for what's new since your last visit. Pages work
+  without JavaScript.
+- **Polite fetching**: conditional requests, one connection per host at a time,
+  and back-off when a feed fails.
+- **Feed health**: an unlinked page, `firehose.html`, shows which feeds are
+  failing, quiet, or have moved.
 
 ## Install
 
@@ -58,7 +78,7 @@ firehose -config config.toml    # generate
 firehose               generate: fetch, cache, render, write (default)
 firehose -force        generate, ignoring failure-backoff gates
 firehose check         validate config + dry-run templates (no network)
-firehose test URL      diagnose one feed, verbose (-ua, -H "K: V" to bisect)
+firehose test URL      diagnose one feed, verbose (-ua, -tz, -H "K: V")
 firehose export        feed list as OPML to stdout (-section NAME)
 firehose init          annotated default config to stdout
 firehose version       print the version
