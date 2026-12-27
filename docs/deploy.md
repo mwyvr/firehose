@@ -6,8 +6,20 @@ Deploy locally or remote using the web infrastructure you already have.
 
 ## Get firehose
 
-See the Makefile for options; there is a "vps" target if building for a virtual server with a limited instruction set.
-Alternatively, download the appropriate pre-built binary from the [releases page](https://github.com/mwyvr/firehose/releases).
+Download a pre-built binary from the [releases page](https://github.com/mwyvr/firehose/releases),
+or build one with `make vps`, which runs on any x86-64 Linux server. For ARM,
+use `make vps ARCH=arm64`.
+
+If you build with plain `go build` instead, set `GOAMD64=v1`. Some
+distributions' Go defaults to v2 or v3 (check with `go env GOAMD64`), and a
+binary built for a newer level won't start on an older CPU or a VM that hides
+the newer instructions. To see what a server supports:
+
+```sh
+/lib64/ld-linux-x86-64.so.2 --help | grep supported
+```
+
+Higher levels make no measurable difference to `firehose`.
 
 ## Initial Deployment
 
@@ -184,18 +196,18 @@ restorecon -Rv /var/www/firehose
 
 ## Upgrades
 
-One command from the workstation — builds for x86-64-v2, uploads, installs,
+One command from the workstation — builds, uploads, installs,
 prints the deployed version as proof, and kicks an immediate run:
 
 ```sh
-make deploy              # HOST=bugs by default; make deploy HOST=other
+make deploy HOST=yourhost   # or set HOST in .env
 ```
 
 Manual equivalent, if you prefer the steps visible:
 
 ```sh
-make vps && scp bin/firehose-linux-amd64 bugs:/tmp/
-# on bugs:
+make vps && scp bin/firehose-linux-amd64 yourhost:/tmp/
+# on yourhost:
 sudo install -m 0755 /tmp/firehose-linux-amd64 /usr/local/bin/firehose
 firehose version
 sudo systemctl start firehose.service
