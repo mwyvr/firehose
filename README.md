@@ -45,7 +45,7 @@ Why the name? Think _drinking from a fire hose_.
 - **Polite fetching**: conditional requests, one connection per host at a time,
   and back-off when a feed fails.
 - **Feed health**: an unlinked page, `firehose.html`, shows which feeds are
-  failing, quiet, or have moved.
+  failing and why, quiet, or have moved.
 
 ## Install
 

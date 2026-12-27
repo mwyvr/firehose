@@ -18,6 +18,7 @@ type healthRow struct {
 	URL          string
 	Categories   string // pre-joined, subtle section reminder
 	Status       string
+	Reason       string // why the last fetch failed
 	FailCount    int
 	LastFetched  timeCell
 	LastSuccess  timeCell
@@ -78,6 +79,7 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 			URL:          firehose.PublicURL(f.URL),
 			Categories:   strings.Join(f.Categories, " · "),
 			Status:       f.LastStatus,
+			Reason:       f.LastError,
 			FailCount:    f.FailCount,
 			LastFetched:  cellMaybe(f.LastFetched, r.cfg.Location),
 			LastSuccess:  cellMaybe(f.LastSuccess, r.cfg.Location),

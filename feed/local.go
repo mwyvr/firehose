@@ -1,7 +1,6 @@
 package feed
 
 import (
-	"errors"
 	"io"
 	"os"
 	"time"
@@ -12,17 +11,15 @@ import (
 // fetchLocal handles file:// feeds
 func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 	res.feed = fd
+	fail := func(err error) result {
+		res.upd, res.err = f.failure(fd, err), err
+		return res
+	}
 
 	path := firehose.LocalFeedPath(fd.URL)
 	fi, err := os.Stat(path)
 	if err != nil {
-		code := firehose.EINTERNAL
-		if errors.Is(err, os.ErrNotExist) {
-			code = firehose.ENOTFOUND
-		}
-		res.upd = f.failure(fd, code)
-		res.err = err
-		return res
+		return fail(err)
 	}
 
 	now := f.Now()
@@ -34,24 +31,18 @@ func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 
 	fh, err := os.Open(path)
 	if err != nil {
-		res.upd = f.failure(fd, firehose.EINTERNAL)
-		res.err = err
-		return res
+		return fail(err)
 	}
 	defer func() { _ = fh.Close() }()
 
 	parsed, err := newParser().Parse(io.LimitReader(fh, maxBodyBytes))
 	if err != nil {
-		res.upd = f.failure(fd, firehose.EPARSE)
-		res.err = err
-		return res
+		return fail(parseError(err, fi.Size(), ""))
 	}
 
 	strip, err := compileStrip(fd.StripSelectors)
 	if err != nil {
-		res.upd = f.failure(fd, firehose.EINVALID)
-		res.err = err
-		return res
+		return fail(firehose.Errorf(firehose.EINVALID, "strip_selectors: %v", err))
 	}
 
 	f.accept(&res, parsed, fd.URL, now, strip)

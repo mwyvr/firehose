@@ -59,6 +59,7 @@ type Feed struct {
 	// (ENOTFOUND, EPARSE, ETIMEOUT, ...) reported in firehose.html.
 	FailCount    int
 	LastStatus   string
+	LastError    string    // the reason, in words
 	LastSuccess  time.Time // last fetch that produced items
 	LastFetched  time.Time
 	NextEarliest time.Time // backoff; do not fetch before this
@@ -88,6 +89,7 @@ type FeedUpdate struct {
 	LastModified *string
 	FailCount    *int
 	LastStatus   *string
+	LastError    *string
 	LastSuccess  *time.Time
 	LastFetched  *time.Time
 	NextEarliest *time.Time

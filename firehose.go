@@ -10,8 +10,10 @@ import (
 // Application error codes.
 const (
 	ECONFLICT = "conflict"  // action cannot proceed against current state
+	EHTTP     = "http"      // the server refused or failed (e.g. HTTP 403, 500)
 	EINTERNAL = "internal"  // unexpected internal error
 	EINVALID  = "invalid"   // validation failed / malformed input
+	ENETWORK  = "network"   // no usable connection (DNS, TLS, refused)
 	ENOTFOUND = "not_found" // entity not found (e.g. HTTP 404 feed)
 	EPANIC    = "panic"     // recovered per-feed panic
 	EPARSE    = "parse"     // fetched OK but content would not parse (bad XML)

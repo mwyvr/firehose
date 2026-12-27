@@ -3,9 +3,7 @@ package feed
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -28,8 +26,8 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	defer func() {
 		if p := recover(); p != nil {
 			res.items = nil
-			res.upd = f.failure(fd, firehose.EPANIC)
 			res.err = firehose.Errorf(firehose.EPANIC, "panic: %v", p)
+			res.upd = f.failure(fd, firehose.Errorf(firehose.EPANIC, "firehose crashed on this feed, see the log"))
 		}
 	}()
 
@@ -39,18 +37,20 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 
 	defer f.lockHost(fetchURL(fd))()
 
+	fail := func(err error) result {
+		res.upd, res.err = f.failure(fd, err), err
+		return res
+	}
+
 	req, err := f.buildRequest(ctx, fd)
 	if err != nil {
-		res.upd = f.failure(fd, firehose.EINVALID)
-		res.err = err
-		return res
+		// The cause can quote part of a password.
+		return fail(firehose.Errorf(firehose.EINVALID, "unusable address"))
 	}
 
 	resp, redirect, err := doFollow(f.client, req)
 	if err != nil {
-		res.upd = f.failure(fd, classifyNetErr(err))
-		res.err = err
-		return res
+		return fail(err)
 	}
 	defer drainClose(resp)
 
@@ -65,37 +65,26 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 		return res
 
 	case resp.StatusCode == http.StatusNotFound, resp.StatusCode == http.StatusGone:
-		res.upd = f.failure(fd, firehose.ENOTFOUND)
+		fail(httpError(resp))
 		forgetRedirect(&res.upd, fd)
-		res.err = firehose.Errorf(firehose.ENOTFOUND, "HTTP %d", resp.StatusCode)
 		return res
 
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
-		res.upd = f.failure(fd, firehose.EINTERNAL)
-		res.err = firehose.Errorf(firehose.EINTERNAL, "HTTP %d", resp.StatusCode)
-		return res
+		return fail(httpError(resp))
 	}
 
 	body := &trackedReader{r: resp.Body}
 	parsed, err := newParser().Parse(io.LimitReader(body, maxBodyBytes))
 	if err != nil {
-		code := firehose.EPARSE
-		switch {
-		case body.err != nil: // the transfer failed, not the document
-			code, err = classifyNetErr(body.err), body.err
-		case body.n >= maxBodyBytes:
-			err = fmt.Errorf("body exceeds %d MiB: %w", maxBodyBytes>>20, err)
+		if body.err != nil { // the transfer failed, not the document
+			return fail(downloadError(body.err))
 		}
-		res.upd = f.failure(fd, code)
-		res.err = err
-		return res
+		return fail(parseError(err, body.n, resp.Header.Get("Content-Type")))
 	}
 
 	strip, err := compileStrip(fd.StripSelectors)
 	if err != nil {
-		res.upd = f.failure(fd, firehose.EINVALID)
-		res.err = err
-		return res
+		return fail(firehose.Errorf(firehose.EINVALID, "strip_selectors: %v", err))
 	}
 
 	base := redirect.finalURL // where the document actually came from
@@ -273,7 +262,7 @@ func doFollow(base *http.Client, req *http.Request) (*http.Response, redirectTra
 	client := *base
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
-			return fmt.Errorf("stopped after 10 redirects")
+			return firehose.Errorf(firehose.EHTTP, "gave up after 10 redirects")
 		}
 		switch req.Response.StatusCode {
 		case http.StatusMovedPermanently, http.StatusPermanentRedirect:
@@ -326,6 +315,7 @@ func success(now time.Time, producedItems bool) firehose.FeedUpdate {
 	upd := firehose.FeedUpdate{
 		FailCount:    &zero,
 		LastStatus:   &empty,
+		LastError:    &empty,
 		LastFetched:  &now,
 		NextEarliest: &noBackoff,
 	}
@@ -335,16 +325,24 @@ func success(now time.Time, producedItems bool) firehose.FeedUpdate {
 	return upd
 }
 
+// maxReason bounds the reason kept for the health page, in characters.
+const maxReason = 200
+
 // failure builds the feed update for a failed fetch/parse: increment the
 // consecutive-failure count and gate the next attempt with exponential
 // backoff (1h, 2h, 4h, ... capped at maxBackoff).
-func (f *Fetcher) failure(fd *firehose.Feed, code string) firehose.FeedUpdate {
+func (f *Fetcher) failure(fd *firehose.Feed, err error) firehose.FeedUpdate {
+	code, reason := describe(err)
+	if r := []rune(reason); len(r) > maxReason {
+		reason = string(r[:maxReason]) + "\u2026"
+	}
 	now := f.Now()
 	fails := fd.FailCount + 1
 	next := now.Add(backoff(fails))
 	return firehose.FeedUpdate{
 		FailCount:    &fails,
 		LastStatus:   &code,
+		LastError:    &reason,
 		LastFetched:  &now,
 		NextEarliest: &next,
 	}
@@ -389,24 +387,6 @@ func backoff(fails int) time.Duration {
 	d := min(time.Hour<<uint(shift), maxBackoff)
 	return d
 }
-
-// classifyNetErr maps transport errors to status codes: timeouts are
-// ETIMEOUT, everything else EINTERNAL.
-func classifyNetErr(err error) string {
-	var ne net.Error
-	if errors.As(err, &ne) && ne.Timeout() {
-		return firehose.ETIMEOUT
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return firehose.ETIMEOUT
-	}
-	return firehose.EINTERNAL
-}
-
-// skipByFilters applies the per-feed keyword filters: exclude drops an item
-// whose title or text matches any keyword; a non-empty include keeps only
-// matching items. Matching is case-insensitive substring — the config answer
-// to rawdog kill-file plugins; anything fancier is exec-hook territory.
 
 // hideCredentials strips the user name and password from the address the HTTP
 // client quotes in err.

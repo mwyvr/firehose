@@ -9,7 +9,7 @@
 - export -section with the all river's name lists every feed.
 - Changelog entries and podcast episodes that link to one page are separate stories.
 - The health page marks a feed quiet when it has published nothing new.
-- Excerpts skip image-only summaries and show an ellipsis only when cut.
+- Excerpts skip image-only summaries, leave no empty paragraphs, and show an ellipsis only when cut.
 - Custom note_template schemes work, as do pages in subdirectories.
 - check rejects output files outside output_dir, or that would overwrite cache_db.
 - Stories with unusable links show as plain titles.
@@ -20,6 +20,9 @@
 - firehose test and export hide the user name and password in a feed URL.
 - check rejects rewrite_host values that are not hostnames, and blank categories.
 - Blank include keywords are ignored.
+- The health page and firehose test say why a feed failed, not just "internal".
+- firehose test shows the redirects that led to a failure.
+- css_url = "" loads no remote fonts.
 
 fix: one bad feed date no longer stops every run
 

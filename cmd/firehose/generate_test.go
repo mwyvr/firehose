@@ -183,3 +183,17 @@ func TestDeadRedirectTargetIsForgotten(t *testing.T) {
 		t.Errorf("did not recover: status %q fails %d", f.LastStatus, f.FailCount)
 	}
 }
+
+func TestHealthPageSaysWhy(t *testing.T) {
+	s, dir := newMovedSite(t), t.TempDir()
+	s.status = http.StatusForbidden
+	generate(t, dir, s.URL+"/new")
+	if got := page(t, dir, "firehose.html"); !strings.Contains(got, "HTTP 403 Forbidden") {
+		t.Error("no reason on the health page")
+	}
+	s.status = 0
+	generate(t, dir, s.URL+"/new")
+	if got := page(t, dir, "firehose.html"); strings.Contains(got, "403") {
+		t.Error("reason outlived the failure")
+	}
+}

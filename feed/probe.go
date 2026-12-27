@@ -2,7 +2,6 @@ package feed
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -102,10 +101,6 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 	}
 
 	resp, trace, err := doFollow(newHTTPClient(fetch), req)
-	if err != nil {
-		hideCredentials(err)
-		return p, firehose.Errorf(classifyNetErr(err), "fetch: %v", err)
-	}
 	for _, h := range trace.hops {
 		h.To = firehose.PublicURL(h.To)
 		p.Hops = append(p.Hops, ProbeHop(h))
@@ -114,7 +109,12 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 		p.FinalURL = trace.finalURL
 	}
 	p.FinalURL = firehose.PublicURL(p.FinalURL) // as in a real fetch, the base of item links
-	p.ChainPermanent = trace.allPermanent && len(trace.hops) > 0
+	p.ChainPermanent = err == nil && trace.allPermanent && len(trace.hops) > 0
+	if err != nil {
+		hideCredentials(err)
+		code, reason := describe(err)
+		return p, firehose.Errorf(code, "%s (%v)", reason, err)
+	}
 	defer func() { _ = resp.Body.Close() }()
 
 	p.Status = resp.StatusCode
@@ -126,17 +126,13 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
 	if err != nil {
-		return p, firehose.Errorf(firehose.EINTERNAL, "reading body: %v", err)
+		return p, downloadError(err)
 	}
 	p.BodyBytes = len(body)
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		p.BodySnippet = snippet(body)
-		code := firehose.EINTERNAL
-		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
-			code = firehose.ENOTFOUND
-		}
-		return p, firehose.Errorf(code, "HTTP %d", resp.StatusCode)
+		return p, httpError(resp)
 	}
 
 	return analyzeProbeBody(p, body, p.FinalURL, preq.Timezone)
@@ -162,7 +158,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 	parsed, err := newParser().ParseString(string(body))
 	if err != nil {
 		p.BodySnippet = snippet(body)
-		return p, firehose.Errorf(firehose.EPARSE, "parse: %v", err)
+		return p, parseError(err, int64(len(body)), p.ContentType)
 	}
 
 	p.FeedType = parsed.FeedType
@@ -216,17 +212,15 @@ func probeLocal(p *Probe, feedURL, tz string) (*Probe, error) {
 	path := firehose.LocalFeedPath(feedURL)
 	fi, err := os.Stat(path)
 	if err != nil {
-		code := firehose.EINTERNAL
-		if errors.Is(err, os.ErrNotExist) {
-			code = firehose.ENOTFOUND
-		}
-		return p, firehose.Errorf(code, "stat: %v", err)
+		code, reason := describe(err)
+		return p, firehose.Errorf(code, "%s (%v)", reason, err)
 	}
 	p.LastModified = fi.ModTime().UTC().Format(http.TimeFormat)
 
 	fh, err := os.Open(path)
 	if err != nil {
-		return p, firehose.Errorf(firehose.EINTERNAL, "open: %v", err)
+		code, reason := describe(err)
+		return p, firehose.Errorf(code, "%s (%v)", reason, err)
 	}
 	defer func() { _ = fh.Close() }()
 	body, err := io.ReadAll(io.LimitReader(fh, maxBodyBytes))

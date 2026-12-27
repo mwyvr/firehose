@@ -78,6 +78,9 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 	}
 
 	fmt.Printf("\nparsed: %s %s — %q — %d items\n", p.FeedType, p.FeedVersion, p.FeedTitle, p.ItemCount)
+	if p.ItemCount == 0 {
+		fmt.Println("note: the feed has no entries at the moment")
+	}
 	if p.DatesRescued > 0 {
 		fmt.Printf("dates: %d of %d items rescued via loose layouts (zoneless = %s)\n", p.DatesRescued, p.ItemCount, p.Timezone)
 	}

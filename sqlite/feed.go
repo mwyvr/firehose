@@ -53,7 +53,7 @@ func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter)
 	// column; feed counts are tiny so this is fine.
 
 	q := `SELECT id, url, canonical_url, settings_key, title, categories, etag, last_modified,
-	             fail_count, last_status, last_success, last_fetched, next_earliest
+	             fail_count, last_status, last_error, last_success, last_fetched, next_earliest
 	      FROM feed`
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
@@ -237,6 +237,10 @@ func (s *FeedService) UpdateFeed(ctx context.Context, id int64, upd firehose.Fee
 		set = append(set, "last_status = ?")
 		args = append(args, *upd.LastStatus)
 	}
+	if upd.LastError != nil {
+		set = append(set, "last_error = ?")
+		args = append(args, *upd.LastError)
+	}
 	if upd.LastSuccess != nil {
 		set = append(set, "last_success = ?")
 		args = append(args, nullTime(*upd.LastSuccess))
@@ -288,7 +292,7 @@ func (s *FeedService) scanFeed(rows *sql.Rows) (*firehose.Feed, error) {
 	)
 	if err := rows.Scan(
 		&f.ID, &f.URL, &f.CanonicalURL, &f.SettingsKey, &f.Title, &cats, &f.ETag, &f.LastModified,
-		&f.FailCount, &f.LastStatus, &lastSuccess, &lastFetched, &nextEarliest,
+		&f.FailCount, &f.LastStatus, &f.LastError, &lastSuccess, &lastFetched, &nextEarliest,
 	); err != nil {
 		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: scan feed: %v", err)
 	}
