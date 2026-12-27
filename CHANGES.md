@@ -14,7 +14,8 @@ Features:
 - `css_url = ""` loads no remote fonts; self-hosted fonts also switch them off.
 - `firehose test` shows the redirects that led to a failure.
 - Pages work in subdirectories; note_template accepts any URL scheme.
-- `make vps` builds for any x86-64 or ARM server.
+- `make vps` builds for any x86-64 or ARM server; `make deploy` stops if the new
+  build rejects the server's config.
 
 Privacy:
 

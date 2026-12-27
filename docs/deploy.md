@@ -196,8 +196,8 @@ restorecon -Rv /var/www/firehose
 
 ## Upgrades
 
-One command from the workstation — builds, uploads, installs,
-prints the deployed version as proof, and kicks an immediate run:
+One command from the workstation — builds, uploads, checks
+the server's config with the new build, installs, prints the deployed version as proof, and kicks an immediate run:
 
 ```sh
 make deploy HOST=yourhost   # or set HOST in .env
@@ -208,6 +208,8 @@ Manual equivalent, if you prefer the steps visible:
 ```sh
 make vps && scp bin/firehose-linux-amd64 yourhost:/tmp/
 # on yourhost:
+chmod +x /tmp/firehose-linux-amd64
+/tmp/firehose-linux-amd64 check        # does the new build accept your config?
 sudo install -m 0755 /tmp/firehose-linux-amd64 /usr/local/bin/firehose
 firehose version
 sudo systemctl start firehose.service

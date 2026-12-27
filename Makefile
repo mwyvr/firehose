@@ -16,7 +16,8 @@ LINUX  := bin/firehose-linux-$(ARCH)
 PKG    := ./cmd/firehose
 DEVDIR := build/dev
 
-.PHONY: all fmt vet test build vps dev deploy tidy snapshot clean edit bump force logs purge need-host
+.PHONY: all fmt vet test build vps dev deploy tidy snapshot clean edit bump force logs purge need-host \
+	check lint race dead smoke
 
 all: fmt vet test build
 
@@ -28,6 +29,27 @@ vet:
 
 test:
 	go test ./...
+
+# What CI runs, before a push or a tag. Needs golangci-lint, and deadcode:
+# go install golang.org/x/tools/cmd/deadcode@latest
+check: fmt vet lint race dead smoke vps
+	@echo "check ok"
+
+lint:
+	golangci-lint run ./...
+
+race:
+	go test -race ./...
+
+# deadcode succeeds even when it finds some
+dead:
+	@out="$$(deadcode $(PKG))" || exit 1; if [ -n "$$out" ]; then echo "dead code:"; echo "$$out"; exit 1; fi
+
+# the generated and sample configs must pass firehose check
+smoke: build
+	./$(BIN) init > bin/init.toml
+	./$(BIN) -config bin/init.toml check
+	./$(BIN) -config testdata/dev-config.toml check
 
 build: tidy
 	CGO_ENABLED=0 go build $(LDFLAGS) -o $(BIN) $(PKG)
@@ -54,11 +76,14 @@ snapshot:
 need-host:
 	@test -n "$(HOST)" || { echo "set HOST in .env, or pass HOST=yourhost"; exit 1; }
 
-# Build for the VPS, upload, install, verify the deployed version, and kick an
-# immediate run.
+# Build for the VPS, upload, try the new build's check on the live config,
+# install, verify the deployed version, and kick an immediate run. A failed
+# check leaves the server as it was.
 deploy: need-host vps
 	scp $(LINUX) $(HOST):/tmp/firehose.new
-	ssh -t $(HOST) 'sudo install -m 0755 /tmp/firehose.new /usr/local/bin/firehose \
+	ssh -t $(HOST) 'chmod +x /tmp/firehose.new; /tmp/firehose.new check \
+		|| { rm -f /tmp/firehose.new; echo "NOT deployed: the new build rejects the config"; exit 1; }; \
+		sudo install -m 0755 /tmp/firehose.new /usr/local/bin/firehose \
 		&& rm -f /tmp/firehose.new \
 		&& echo -n "deployed: " && /usr/local/bin/firehose version \
 		&& sudo systemctl start firehose.service \
