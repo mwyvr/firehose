@@ -72,6 +72,9 @@ tidy:
 snapshot:
 	goreleaser release --snapshot --clean
 
+# status exits 3 between runs; a run that failed has already stopped the target
+STATUS := { systemctl status firehose.service --no-pager -n 0 || test $$? -eq 3; }
+
 # The targets below act on a server: set HOST in .env, or make deploy HOST=name.
 need-host:
 	@test -n "$(HOST)" || { echo "set HOST in .env, or pass HOST=yourhost"; exit 1; }
@@ -87,7 +90,7 @@ deploy: need-host vps
 		&& rm -f /tmp/firehose.new \
 		&& echo -n "deployed: " && /usr/local/bin/firehose version \
 		&& sudo systemctl start firehose.service \
-		&& systemctl status firehose.service --no-pager -n 0'
+		&& $(STATUS)'
 
 # Fetch the sample feeds (testdata/dev-config.toml) into a disposable
 # directory and render the rivers there. Everything lands in build/dev.
@@ -107,13 +110,13 @@ edit: need-host
 # restart the service, run respecting politeness
 bump: need-host
 	ssh -t $(HOST) 'systemctl restart firehose.service \
-		&& systemctl status firehose.service --no-pager -n 0'
+		&& $(STATUS)'
 
 # bypass systemd and fetch every feed now, or one: make force FEED=part-of-its-url. Run as the cache owner so root never
 # creates files the service cannot write
 force: need-host
 	ssh -t $(HOST) 'sudo -u "$$(stat -c %U /var/lib/firehose)" /usr/local/bin/firehose -force $(if $(FEED),"$(FEED)") \
-		&& systemctl status firehose.service --no-pager -n 0'
+		&& $(STATUS)'
 
 # recent service logs (journald). Passwordless without sudo once your user
 # is in the systemd-journal group.
