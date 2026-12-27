@@ -8,6 +8,8 @@ import (
 
 	"github.com/andybalholm/cascadia"
 	"github.com/mmcdole/gofeed"
+	"golang.org/x/net/html"
+
 	"github.com/mwyvr/firehose"
 )
 
@@ -15,18 +17,29 @@ import (
 // document came from; relative links resolve against it. Entries older than the
 // retention cutoff, without any dedupe identity, or rejected by the feed's
 // keyword filters produce nothing; one bad entry never affects its
-// neighbors.
+// neighbors. Of entries sharing a GUID, the newest is kept.
 func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, now time.Time, strip []cascadia.SelectorGroup) []*firehose.Item {
 	loc := feedLocation(fd.Timezone)
 	cutoff := now.Add(-f.cfg.Settings.CacheRetention.D())
 	items := make([]*firehose.Item, 0, len(parsed.Items))
+	byGUID := make(map[string]int, len(parsed.Items))
+	budget := highlightBudget
 	for _, entry := range parsed.Items {
 		if entry == nil {
 			continue
 		}
-		if item := f.itemFromEntry(fd, base, entry, now, cutoff, strip, loc); item != nil {
-			items = append(items, item)
+		item := f.itemFromEntry(fd, base, entry, now, cutoff, strip, loc, &budget)
+		if item == nil {
+			continue
 		}
+		if i, dup := byGUID[item.GUID]; dup {
+			if item.Published.After(items[i].Published) {
+				items[i] = item
+			}
+			continue
+		}
+		byGUID[item.GUID] = len(items)
+		items = append(items, item)
 	}
 	return items
 }
@@ -40,7 +53,7 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 // HTML); typography and highlight both refuse to touch code, which only
 // works on a parsed-and-normalized tree; filters match against the final
 // text a reader would see.
-func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location) *firehose.Item {
+func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location, budget *time.Duration) *firehose.Item {
 	published, undated := publishedTime(entry, now, loc)
 	if published.Before(cutoff) {
 		return nil // would be purged immediately; skip the work
@@ -59,29 +72,33 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 	if base == "" {
 		base = feedURL
 	}
-	clean, summary, words := f.renderVoice(raw, summaryRaw, base, strip)
+	clean, summary, words := f.renderVoice(raw, summaryRaw, base, strip, budget)
+	title := plainTitle(entry.Title)
 
-	if skipByFilters(fd, entry.Title, clean, summary, link) {
+	if skipByFilters(fd, title, clean, summary, link) {
 		return nil
 	}
 
 	return &firehose.Item{
 		FeedID: fd.ID,
 		GUID:   firehose.RewriteHost(guid, fd.RewriteHost),
-		Title:  entry.Title,
+		Title:  title,
 		// may be empty: linkless-title rule at render
 		URL:         link,
 		Author:      entryAuthor(entry),
 		Published:   published.UTC(),
 		BodyHTML:    clean,
 		SummaryHTML: summary,
-		LeadImage:   leadImage(entry, clean, base),
+		LeadImage:   leadImage(entry, clean, summary, base),
 		FullContent: fullContent,
 		WordCount:   words,
 		FetchedAt:   now.UTC(),
 		Undated:     undated,
 	}
 }
+
+// plainTitle decodes the entities left in a title that a feed wrote as HTML.
+func plainTitle(title string) string { return html.UnescapeString(title) }
 
 // followable reports whether html/template will publish link as it is; it
 // blanks other schemes, leaving a dead title link.
@@ -127,7 +144,7 @@ func selectBody(entry *gofeed.Item) (raw, summaryRaw string, fullContent bool) {
 // optional summary: sanitize (strip selectors, absolutize, structural
 // policy), then typography normalization, then declared-language
 // highlighting. Word count is measured on the sanitized body.
-func (f *Fetcher) renderVoice(raw, summaryRaw, base string, strip []cascadia.SelectorGroup) (clean, summary string, words int) {
+func (f *Fetcher) renderVoice(raw, summaryRaw, base string, strip []cascadia.SelectorGroup, budget *time.Duration) (clean, summary string, words int) {
 	clean, words = sanitize(raw, base, strip)
 	if summaryRaw != "" {
 		summary, _ = sanitize(summaryRaw, base, strip)
@@ -139,7 +156,7 @@ func (f *Fetcher) renderVoice(raw, summaryRaw, base string, strip []cascadia.Sel
 		}
 	}
 	if f.cfg.Settings.Highlight {
-		clean = highlight(clean)
+		clean = highlight(clean, budget)
 	}
 	return clean, summary, words
 }
@@ -168,9 +185,9 @@ func entryGUID(entry *gofeed.Item) string {
 }
 
 // leadImage finds the item's representative image: first image in the
-// sanitized body, else an image enclosure, else the entry's own image. Those
-// outside the body are held to its rule: http, https, or relative.
-func leadImage(entry *gofeed.Item, clean, base string) string {
+// sanitized body, else an image enclosure, else the entry's own image, else the
+// first in the summary. Those outside the body are held to its rule: http, https, or relative.
+func leadImage(entry *gofeed.Item, clean, summary, base string) string {
 	if lead := firstImgSrc(clean); lead != "" {
 		return lead
 	}
@@ -186,6 +203,7 @@ func leadImage(entry *gofeed.Item, clean, base string) string {
 	if entry.Image != nil {
 		candidates = append(candidates, entry.Image.URL)
 	}
+	candidates = append(candidates, firstImgSrc(summary))
 	for _, c := range candidates {
 		if u := absoluteLink(strings.TrimSpace(c), base); u != "" && relativeOr(u, "http", "https") {
 			return u

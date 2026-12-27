@@ -6,7 +6,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/mmcdole/gofeed"
 	"github.com/mwyvr/firehose"
 )
 
@@ -41,7 +40,7 @@ func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 	}
 	defer func() { _ = fh.Close() }()
 
-	parsed, err := gofeed.NewParser().Parse(io.LimitReader(fh, maxBodyBytes))
+	parsed, err := newParser().Parse(io.LimitReader(fh, maxBodyBytes))
 	if err != nil {
 		res.upd = f.failure(fd, firehose.EPARSE)
 		res.err = err

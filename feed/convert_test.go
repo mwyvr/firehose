@@ -85,7 +85,7 @@ func TestLeadImageSources(t *testing.T) {
 		if _, err := analyzeProbeBody(p, []byte(body), "https://x.example/f", ""); err != nil {
 			t.Fatal(err)
 		}
-		if got := leadImage(parsed.Items[0], "", "https://x.example/"); got == "" || p.First.LeadImage != got {
+		if got := leadImage(parsed.Items[0], "", "", "https://x.example/"); got == "" || p.First.LeadImage != got {
 			t.Errorf("%s: fetch %q, test %q", x, got, p.First.LeadImage)
 		}
 	}
@@ -96,11 +96,11 @@ func TestLeadImageSkipsUnusable(t *testing.T) {
 	for _, u := range []string{"", " ", "javascript:alert(1)", "data:image/svg+xml,x", "file:///etc/passwd"} {
 		entry.Enclosures = append(entry.Enclosures, &gofeed.Enclosure{URL: u, Type: "image/png"})
 	}
-	if got := leadImage(entry, "", "https://x.example/story"); got != "https://x.example/last.jpg" {
+	if got := leadImage(entry, "", "", "https://x.example/story"); got != "https://x.example/last.jpg" {
 		t.Errorf("got %q", got)
 	}
 	entry.Enclosures = append(entry.Enclosures, &gofeed.Enclosure{URL: "HTTPS://x.example/a.jpg", Type: "IMAGE/JPEG"})
-	if got := leadImage(entry, "", "https://x.example/story"); got != "HTTPS://x.example/a.jpg" {
+	if got := leadImage(entry, "", "", "https://x.example/story"); got != "HTTPS://x.example/a.jpg" {
 		t.Errorf("upper case: got %q", got)
 	}
 }

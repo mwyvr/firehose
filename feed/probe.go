@@ -10,7 +10,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/mmcdole/gofeed"
 	"github.com/mwyvr/firehose"
 )
 
@@ -161,7 +160,7 @@ func snippet(body []byte) string {
 // by the network and file:// paths.
 func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error) {
 	loc := feedLocation(tz)
-	parsed, err := gofeed.NewParser().ParseString(string(body))
+	parsed, err := newParser().ParseString(string(body))
 	if err != nil {
 		p.BodySnippet = snippet(body)
 		return p, firehose.Errorf(firehose.EPARSE, "parse: %v", err)
@@ -169,7 +168,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 
 	p.FeedType = parsed.FeedType
 	p.FeedVersion = parsed.FeedVersion
-	p.FeedTitle = parsed.Title
+	p.FeedTitle = plainTitle(parsed.Title)
 	p.ItemCount = len(parsed.Items)
 
 	for _, it := range parsed.Items {
@@ -199,10 +198,14 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 			base = feedURL
 		}
 		clean, words := sanitize(raw, base, nil)
-		lead := leadImage(it, clean, base)
+		summary := ""
+		if full {
+			summary, _ = sanitize(it.Description, base, nil)
+		}
+		lead := leadImage(it, clean, summary, base)
 		published, tier := resolvePublished(it, loc)
 		p.First = &ProbeItem{
-			Title:         it.Title,
+			Title:         plainTitle(it.Title),
 			Link:          link,
 			GUID:          it.GUID,
 			Published:     published,

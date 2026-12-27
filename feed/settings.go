@@ -28,7 +28,8 @@ import (
 // tracking pixels, lead images.
 // 4: blank images, lead image addresses, nested quotes.
 // 5: quotes after an ellipsis.
-const pipelineVersion = 5
+// 6: entities in titles, text blocks, spaces in addresses, repeated GUIDs.
+const pipelineVersion = 6
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means
@@ -50,7 +51,9 @@ func (f *Fetcher) settingsKey(fd *firehose.Feed) string {
 		fd.RewriteHost, fd.Timezone, f.cfg.Settings.Typography, f.cfg.Settings.Highlight,
 	})
 	selfTitled := fd.Title == "" // no title in config: use the feed's own
-	return fmt.Sprintf("%d,%t/%x", pipelineVersion, selfTitled, sha256.Sum256(b))
+	// A longer retention may admit entries skipped before.
+	retention := f.cfg.Settings.CacheRetention.D()
+	return fmt.Sprintf("%d,%t,%s/%x", pipelineVersion, selfTitled, retention, sha256.Sum256(b))
 }
 
 // replacesItems reports whether going from one key to another invalidates the

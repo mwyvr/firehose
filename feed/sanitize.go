@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/andybalholm/cascadia"
@@ -71,10 +72,12 @@ func compileStrip(selectors []string) ([]cascadia.SelectorGroup, error) {
 // the word count of the result. One parse, then in order:
 //
 //  1. strip — remove per-feed cruft nodes (strip_selectors), pre-sanitize.
-//  2. absolutize — resolve relative href/src against base (the item's link);
+//  2. blocks — turn elements the policy drops, but which separate text, into
+//     ones it keeps.
+//  3. absolutize — resolve relative href/src against base (the item's link);
 //     relative URLs would otherwise resolve against the firehose host and 404.
 //     Images are marked loading="lazy" here.
-//  3. sanitize — bluemonday structural policy on the rendered result.
+//  4. sanitize — bluemonday structural policy on the rendered result.
 //
 // Code blocks pass through untouched apart from the allowed language-* class
 // (the never-transform-inside-pre/code rule; nothing here rewrites text
@@ -86,10 +89,9 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 
 	nodes, err := parseFragment(raw)
 	if err != nil {
-		// Parse trouble: sanitize the input as-is — safety is never reduced,
-		// only link fixing and stripping are skipped.
-		clean = policy.Sanitize(raw)
-		return clean, countWords(clean)
+		// Nested too deeply to parse. Its tags may not balance, which would
+		// spoil the rest of the page, so keep only the text.
+		return plainText(raw)
 	}
 
 	base, berr := url.Parse(baseURL)
@@ -103,6 +105,7 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 	}
 	stripNodes(root, strip)
 	dropEmptyImages(root)
+	keepBlocks(root)
 
 	var buf bytes.Buffer
 	for n := root.FirstChild; n != nil; n = n.NextSibling {
@@ -111,13 +114,134 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 			absolutizeTree(n, base)
 		}
 		if err := html.Render(&buf, n); err != nil {
-			clean = policy.Sanitize(raw)
-			return clean, countWords(clean)
+			return plainText(raw)
 		}
 	}
 
 	clean = htmlx.Rewrite(policy.Sanitize(buf.String()))
 	return clean, countWords(clean)
+}
+
+// textOnly keeps text alone, with spaces where tags were.
+var textOnly = bluemonday.StrictPolicy().AddSpaceWhenStrippingTag(true)
+
+func plainText(raw string) (clean string, words int) {
+	text := strings.Join(strings.Fields(textOnly.Sanitize(raw)), " ")
+	if text == "" {
+		return "", 0
+	}
+	clean = "<p>" + text + "</p>"
+	return clean, countWords(clean)
+}
+
+// containers are block elements the policy drops, keeping their content.
+var containers = map[atom.Atom]bool{
+	atom.Address: true, atom.Article: true, atom.Aside: true, atom.Center: true,
+	atom.Details: true, atom.Div: true, atom.Fieldset: true, atom.Footer: true,
+	atom.Form: true, atom.Header: true, atom.Hgroup: true, atom.Main: true,
+	atom.Nav: true, atom.Section: true, atom.Summary: true,
+}
+
+// blocks are the kept elements that already stand apart from their neighbors.
+var blocks = map[atom.Atom]bool{
+	atom.P: true, atom.Hr: true, atom.Blockquote: true, atom.Pre: true,
+	atom.Ul: true, atom.Ol: true, atom.Dl: true, atom.Figure: true, atom.Table: true,
+	atom.H1: true, atom.H2: true, atom.H3: true, atom.H4: true, atom.H5: true, atom.H6: true,
+}
+
+// keepBlocks stops the text of dropped block elements from running together:
+// h1 and h2 become h3, and text directly inside a container becomes a paragraph.
+func keepBlocks(n *html.Node) {
+	switch n.DataAtom {
+	case atom.Pre, atom.P, atom.Figure:
+		return // no paragraphs in these
+	case atom.H1, atom.H2:
+		n.Data, n.DataAtom = "h3", atom.H3
+		return
+	}
+	alone := oneContent(n)
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if containers[c.DataAtom] && !alone {
+			wrapText(c)
+		}
+		keepBlocks(c)
+	}
+}
+
+// oneContent reports whether n is a list item or table cell with one thing in
+// it, which n already sets apart.
+func oneContent(n *html.Node) bool {
+	switch n.DataAtom {
+	case atom.Li, atom.Td, atom.Th, atom.Dd, atom.Dt, atom.Figcaption:
+	default:
+		return false
+	}
+	count := 0
+	for c := n.FirstChild; c != nil && count < 2; c = c.NextSibling {
+		if hasContent(c) {
+			count++
+		}
+	}
+	return count < 2
+}
+
+// wrapText puts each run of inline content directly inside n in a paragraph.
+func wrapText(n *html.Node) {
+	var run []*html.Node
+	flush := func(before *html.Node) {
+		if slices.ContainsFunc(run, hasContent) {
+			p := &html.Node{Type: html.ElementNode, Data: "p", DataAtom: atom.P}
+			n.InsertBefore(p, before)
+			for _, c := range run {
+				n.RemoveChild(c)
+				p.AppendChild(c)
+			}
+		}
+		run = nil
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if holdsBlock(c) {
+			flush(c)
+			continue
+		}
+		run = append(run, c)
+	}
+	flush(nil)
+}
+
+// holdsBlock reports whether n is, or contains, a block element.
+func holdsBlock(n *html.Node) bool {
+	if n.Type == html.ElementNode && (blocks[n.DataAtom] || containers[n.DataAtom]) {
+		return true
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if holdsBlock(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasContent reports whether the policy leaves anything of n to see.
+func hasContent(n *html.Node) bool {
+	switch {
+	case n.Type == html.TextNode:
+		return strings.TrimSpace(n.Data) != ""
+	case n.Type != html.ElementNode:
+		return false
+	}
+	switch n.DataAtom {
+	case atom.Img:
+		return true
+	case atom.Script, atom.Style, atom.Iframe, atom.Object, atom.Noscript, atom.Noembed, atom.Noframes, atom.Template:
+		return false
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if hasContent(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // reduceCodeClasses cuts each code element's class list down to the language it
@@ -240,8 +364,14 @@ func resolveAttr(n *html.Node, name string, base *url.URL) {
 		if n.Attr[i].Key != name {
 			continue
 		}
-		ref, err := url.Parse(strings.TrimSpace(n.Attr[i].Val))
-		if err != nil || ref.IsAbs() {
+		// The policy drops an address with a space in it; browsers accept one.
+		val := strings.ReplaceAll(strings.TrimSpace(n.Attr[i].Val), " ", "%20")
+		ref, err := url.Parse(val)
+		if err != nil {
+			return
+		}
+		if ref.IsAbs() {
+			n.Attr[i].Val = val
 			return
 		}
 		n.Attr[i].Val = base.ResolveReference(ref).String()

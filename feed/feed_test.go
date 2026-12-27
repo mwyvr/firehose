@@ -392,18 +392,18 @@ func TestNormalizeTypography(t *testing.T) {
 
 func TestHighlightDeclaredLanguageOnly(t *testing.T) {
 	declared := `<pre><code class="language-go">package main</code></pre>`
-	out := highlight(declared)
+	out := highlight(declared, budget())
 	if !strings.Contains(out, "chroma") || !strings.Contains(out, "<span") {
 		t.Errorf("declared language not highlighted: %s", out)
 	}
 
 	plain := `<pre><code>mystery(); code--here</code></pre>`
-	if got := highlight(plain); got != plain {
+	if got := highlight(plain, budget()); got != plain {
 		t.Errorf("undeclared code must stay plain (never guess): %s", got)
 	}
 
 	unknown := `<pre><code class="language-nosuchlang">???</code></pre>`
-	if got := highlight(unknown); strings.Contains(got, "<span") {
+	if got := highlight(unknown, budget()); strings.Contains(got, "<span") {
 		t.Errorf("unknown declared language must stay plain: %s", got)
 	}
 }
@@ -822,11 +822,11 @@ func TestHighlightKeepsEverything(t *testing.T) {
 <code class="language-go">second()</code></pre>`,
 		`<pre>first <code class="language-go">x()</code> second</pre>`,
 	} {
-		if got := highlight(in); !strings.Contains(got, "first") || !strings.Contains(got, "second") {
+		if got := highlight(in, budget()); !strings.Contains(got, "first") || !strings.Contains(got, "second") {
 			t.Errorf("lost text: %q", got)
 		}
 	}
-	if got := textContent(highlight(`<pre><code class="language-go">a<br>b</code></pre>`)); !strings.Contains(got, "\n") {
+	if got := textContent(highlight(`<pre><code class="language-go">a<br>b</code></pre>`, budget())); !strings.Contains(got, "\n") {
 		t.Errorf("line break lost: %q", got)
 	}
 }

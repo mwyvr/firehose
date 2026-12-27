@@ -77,7 +77,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	}
 
 	body := &trackedReader{r: resp.Body}
-	parsed, err := gofeed.NewParser().Parse(io.LimitReader(body, maxBodyBytes))
+	parsed, err := newParser().Parse(io.LimitReader(body, maxBodyBytes))
 	if err != nil {
 		code := firehose.EPARSE
 		switch {
@@ -106,6 +106,14 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	persistRedirect(&res.upd, fd, redirect.allPermanent, redirect.finalURL)
 	persistValidators(&res.upd, resp)
 	return res
+}
+
+// newParser leaves out gofeed's own search for a lead image in the raw content,
+// which finds the ones removed from it.
+func newParser() *gofeed.Parser {
+	p := gofeed.NewParser()
+	p.RSSTranslator = &gofeed.DefaultRSSTranslator{DisableContentImageScan: true}
+	return p
 }
 
 // trackedReader remembers how much was read and why reading stopped, which the
@@ -302,7 +310,7 @@ func persistValidators(upd *firehose.FeedUpdate, resp *http.Response) {
 // may have removed an override.
 func persistSelfTitle(upd *firehose.FeedUpdate, fd *firehose.Feed, parsed *gofeed.Feed, changed bool) {
 	if fd.Title == "" && (parsed.Title != "" || changed) {
-		title := parsed.Title
+		title := plainTitle(parsed.Title)
 		upd.Title = &title
 	}
 }
