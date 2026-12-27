@@ -55,6 +55,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	defer drainClose(resp)
 
 	now := f.Now()
+	res.wait = retryAfter(resp, now)
 
 	switch {
 	case resp.StatusCode == http.StatusNotModified:
@@ -101,7 +102,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 // which finds the ones removed from it.
 func newParser() *gofeed.Parser {
 	p := gofeed.NewParser()
-	p.RSSTranslator = &gofeed.DefaultRSSTranslator{DisableContentImageScan: true}
+	p.RSSTranslator = &rssTranslator{gofeed.DefaultRSSTranslator{DisableContentImageScan: true}}
 	return p
 }
 
@@ -131,6 +132,8 @@ func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time
 	items, skipped := f.convert(fd, firehose.PublicURL(base), parsed, now, strip)
 	res.items = items
 	res.upd = success(now, len(items) > 0)
+	asked := askedInterval(parsed)
+	res.upd.AskedInterval = &asked
 	if len(items) == 0 {
 		note := nothingKept(len(parsed.Items), skipped)
 		res.upd.LastError = &note

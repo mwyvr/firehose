@@ -32,14 +32,14 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("firehose", flag.ContinueOnError)
 	configPath := fs.String("config", "/etc/firehose/config.toml", "path to TOML config")
-	force := fs.Bool("force", false, "generate: fetch every feed now, ignoring backoff gates")
+	force := fs.Bool("force", false, "generate: fetch every feed now, ignoring backoff and fetch_every")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintf(fs.Output(), "firehose %s\n", firehose.Version)
 		_, _ = fmt.Fprint(fs.Output(), `usage: firehose [flags] [command]
 
 Fetches RSS/Atom feeds and writes static river-of-news HTML. With no command,
 runs a full generate pass: fetch -> cache -> render (atomic writes). With
--force, every feed is attempted now, ignoring failure-backoff gates.
+-force, every feed is attempted now, ignoring failure backoff and fetch_every.
 
 commands:
   check     validate config and dry-run templates (no network, no cache)

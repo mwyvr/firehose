@@ -224,3 +224,13 @@ func TestOutputsSpareTheCache(t *testing.T) {
 		}
 	}
 }
+
+func TestNegativeFetchEveryRejected(t *testing.T) {
+	c := DefaultConfig()
+	c.Settings.OutputDir, c.Settings.CacheDB = "/out", "/cache.db"
+	c.Outputs = []OutputConf{{Name: "all", File: "index.html"}}
+	c.Feeds = []FeedConf{{URL: "https://x.example/f", FetchEvery: Duration(-1)}}
+	if err := c.Validate(); err == nil {
+		t.Error("accepted")
+	}
+}

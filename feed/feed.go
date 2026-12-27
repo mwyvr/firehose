@@ -106,6 +106,8 @@ type result struct {
 	upd   firehose.FeedUpdate
 	err   error // classified failure; logged, never persisted
 
+	wait time.Duration // the site asked to be left alone this long
+
 	replace bool            // items replace what is stored for the feed
 	listed  map[string]bool // identities in the document, when replacing
 }
@@ -140,6 +142,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 			fd.StripSelectors = fc.StripSelectors
 			fd.UserAgent = fc.UserAgent
 			fd.Headers = fc.Headers
+			fd.FetchEvery = fc.FetchEvery.D()
 			fd.RewriteHost = fc.RewriteHost
 			fd.IncludeURL = fc.IncludeURL
 			fd.Timezone = fc.Timezone
@@ -192,6 +195,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 			// then hide the lost items. Leave the feed as it was.
 			continue
 		}
+		f.schedule(&res)
 		if _, err := f.feeds.UpdateFeed(ctx, res.feed.ID, res.upd); err != nil {
 			_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", firehose.PublicURL(res.feed.URL), err)
 			if firstErr == nil {

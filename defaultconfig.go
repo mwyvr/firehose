@@ -136,6 +136,7 @@ categories = ["example"]
 # Per-feed UA override. Probe with and without when adding a new feed as some CDNs
 # block our honest robot UA, while others welcome it. firehose test | firehose test -ua "Mozilla..."
 # user_agent      = "Mozilla/5.0 ..."
+# fetch_every     = "6h"                # least time between fetches; default every run
 # headers         = { "Accept-Language" = "en-CA" }  # extra request headers
 # exclude         = ["sponsored"]       # drop items matching these keywords
 #                     # (include/exclude match title, body, and description)

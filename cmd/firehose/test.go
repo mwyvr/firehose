@@ -78,6 +78,9 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 	}
 
 	fmt.Printf("\nparsed: %s %s — %q — %d items\n", p.FeedType, p.FeedVersion, p.FeedTitle, p.ItemCount)
+	if p.Asks != "" {
+		fmt.Printf("asks for %s between fetches (see fetch_every)\n", p.Asks)
+	}
 	if p.ItemCount == 0 {
 		fmt.Println("note: the feed has no entries at the moment")
 	}

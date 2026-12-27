@@ -5,6 +5,7 @@ package firehose
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Application error codes.
@@ -52,6 +53,24 @@ func Errorf(code, format string, args ...any) *Error {
 		Code:    code,
 		Message: fmt.Sprintf(format, args...),
 	}
+}
+
+// Span words a duration in its largest whole unit: "14 days", "90 minutes".
+func Span(d time.Duration) string {
+	unit, name := time.Second, "second"
+	switch {
+	case d >= 24*time.Hour && d%(24*time.Hour) == 0:
+		unit, name = 24*time.Hour, "day"
+	case d >= time.Hour && d%time.Hour == 0:
+		unit, name = time.Hour, "hour"
+	case d >= time.Minute:
+		unit, name = time.Minute, "minute"
+	}
+	n := int64(d.Round(unit) / unit)
+	if n != 1 {
+		name += "s"
+	}
+	return fmt.Sprintf("%d %s", n, name)
 }
 
 // Version is the build version, injected at build time via

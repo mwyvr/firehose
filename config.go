@@ -114,6 +114,9 @@ type FeedConf struct {
 	// Per-feed fetch overrides (CDN-hostile endpoints).
 	UserAgent string            `toml:"user_agent"`
 	Headers   map[string]string `toml:"headers"`
+
+	// FetchEvery spaces out fetches of this feed; zero fetches it every run.
+	FetchEvery Duration `toml:"fetch_every"`
 }
 
 // Duration is a TOML-decodable time.Duration accepting Go duration strings

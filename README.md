@@ -42,7 +42,8 @@ Why the name? Think _drinking from a fire hose_.
   and a "you were here" marker for what's new since your last visit. Pages work
   without JavaScript.
 - **Polite fetching**: conditional requests, one connection per host at a time,
-  and back-off when a feed fails.
+  an optional interval per feed, and
+  back-off when a feed fails or its site asks.
 - **Feed health**: an unlinked page, `firehose.html`, shows which feeds are
   failing and why, quiet, or have moved.
 
@@ -75,7 +76,7 @@ firehose -config config.toml    # generate
 
 ```
 firehose               generate: fetch, cache, render, write (default)
-firehose -force        generate, ignoring failure-backoff gates
+firehose -force        generate, ignoring backoff and fetch_every
 firehose check         validate config + dry-run templates (no network)
 firehose test URL      diagnose one feed, verbose (-ua, -tz, -H "K: V")
 firehose export        feed list as OPML to stdout (-section NAME)

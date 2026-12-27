@@ -26,7 +26,7 @@
 <main>
 <div class="health-scroll">
 <table class="health">
-<thead><tr><th>feed</th><th>status</th><th>items</th><th>fails</th><th>last fetched</th><th>last success</th><th>backoff until</th><th></th></tr></thead>
+<thead><tr><th>feed</th><th>status</th><th>items</th><th>fails</th><th>last fetched</th><th>last success</th><th>next fetch</th><th></th></tr></thead>
 <tbody>
 {{- range .Feeds}}
 <tr class="{{if .Erroring}}health--bad{{else if .Quiet}}health--quiet{{end}}">
@@ -37,7 +37,7 @@
 <td>{{template "cell" .LastFetched}}</td>
 <td>{{template "cell" .LastSuccess}}</td>
 <td>{{template "cell" .NextEarliest}}</td>
-<td>{{if .MovedTo}}moved — update config to <span class="health__url">{{.MovedTo}}</span>{{else if .Quiet}}quiet{{end}}</td>
+<td>{{if .MovedTo}}moved — update config to <span class="health__url">{{.MovedTo}}</span>{{else if .Quiet}}quiet{{end}}{{if .Asks}}{{if or .MovedTo .Quiet}}<br>{{end}}asks for {{.Asks}} between fetches{{end}}</td>
 </tr>
 {{- end}}
 </tbody>

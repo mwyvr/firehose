@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mwyvr/firehose"
+	"github.com/mwyvr/firehose/feed"
 )
 
 // healthRow is one feed's line on firehose.html.
@@ -27,6 +28,7 @@ type healthRow struct {
 	Cached       int // items in the cache (within retention)
 	Erroring     bool
 	Quiet        bool
+	Asks         string // time between fetches the feed asks for, if longer than it gets
 	MovedTo      string // redirect target, when it differs from the configured URL
 }
 
@@ -87,6 +89,7 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 			Shown:        shown[f.ID],
 			Cached:       cached[f.ID],
 			Erroring:     f.LastStatus != "",
+			Asks:         feed.Asks(f.AskedInterval, byID[f.ID].FetchEvery.D()),
 		}
 		if f.CanonicalURL != f.URL {
 			row.MovedTo = firehose.PublicURL(f.CanonicalURL)
@@ -94,7 +97,7 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		if !row.Erroring && (row.Shown > 0 || f.LastFetched.IsZero()) {
 			row.Reason = ""
 		} else if !row.Erroring && (row.Reason == "" || row.Cached > 0) {
-			row.Reason = "nothing from the last " + days(r.cfg.WindowFor(byID[f.ID]))
+			row.Reason = "nothing from the last " + firehose.Span(r.cfg.WindowFor(byID[f.ID]))
 		}
 		if row.Title == "" {
 			row.Title = row.URL
@@ -110,18 +113,6 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		return firehose.Errorf(firehose.EINTERNAL, "render: %s: %v", out.File, err)
 	}
 	return atomicWrite(filepath.Join(r.cfg.Settings.OutputDir, out.File), buf.Bytes())
-}
-
-// days words a window, in days when it is a whole number of them.
-func days(d time.Duration) string {
-	const day = 24 * time.Hour
-	switch {
-	case d == day:
-		return "day"
-	case d%day == 0:
-		return fmt.Sprintf("%d days", d/day)
-	}
-	return fmt.Sprintf("%.4g hours", d.Hours())
 }
 
 // timeCell renders an operational timestamp as a <time datetime> so the

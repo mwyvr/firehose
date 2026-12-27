@@ -34,6 +34,7 @@ type Probe struct {
 	FeedVersion string
 	FeedTitle   string
 	ItemCount   int
+	Asks        string // time between fetches the feed asks for, if over an hour
 	// Date visibility: how every item's published time resolved. Unparsed
 	// items are dated by their first fetch, which the probe says at onboarding.
 	DatesFeed     int
@@ -165,6 +166,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 	p.FeedVersion = parsed.FeedVersion
 	p.FeedTitle = plainTitle(parsed.Title)
 	p.ItemCount = len(parsed.Items)
+	p.Asks = Asks(askedInterval(parsed), 0)
 
 	for _, it := range parsed.Items {
 		if it == nil {

@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/mmcdole/gofeed"
 	"github.com/mwyvr/firehose"
@@ -87,10 +88,17 @@ func httpError(resp *http.Response) *firehose.Error {
 		msg += ": stopped by Cloudflare's bot check"
 	case resp.StatusCode == http.StatusUnauthorized:
 		msg += ": needs a login"
+	case resp.StatusCode == http.StatusForbidden && strings.EqualFold(resp.Header.Get("Server"), "cloudflare"):
+		msg += ": blocked, the site is behind Cloudflare"
+	case resp.StatusCode == http.StatusTooManyRequests:
+		msg += ": a longer fetch_every may help"
 	case resp.StatusCode == http.StatusForbidden:
 		msg += ": blocked, another user_agent may help"
 	case resp.StatusCode >= 500:
 		msg += ": trouble at the site"
+	}
+	if wait := retryAfter(resp, time.Now()); wait > 0 {
+		msg += "; asked to wait " + firehose.Span(wait)
 	}
 	return firehose.Errorf(code, "%s", msg)
 }

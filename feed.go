@@ -47,6 +47,8 @@ type Feed struct {
 	UserAgent string
 	Headers   map[string]string
 
+	FetchEvery time.Duration // least time between fetches (config-only, overlaid per run)
+
 	// SettingsKey identifies the settings the stored items were produced with.
 	// When it no longer matches, the feed is fetched in full (see feed package).
 	SettingsKey string
@@ -62,7 +64,10 @@ type Feed struct {
 	LastError    string    // why the last fetch failed or, if it did not, brought nothing
 	LastSuccess  time.Time // last fetch that produced items
 	LastFetched  time.Time
-	NextEarliest time.Time // backoff; do not fetch before this
+	NextEarliest time.Time // do not fetch before this: backoff, or fetch_every
+
+	// AskedInterval is the time between fetches the feed itself asks for.
+	AskedInterval time.Duration
 }
 
 // FeedFilter narrows FindFeeds. Zero-value fields are ignored.
@@ -93,6 +98,8 @@ type FeedUpdate struct {
 	LastSuccess  *time.Time
 	LastFetched  *time.Time
 	NextEarliest *time.Time
+
+	AskedInterval *time.Duration
 }
 
 // FeedService is the cache's feed store. Implemented by the sqlite and mock packages

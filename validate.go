@@ -134,6 +134,9 @@ func (c *Config) Validate() error {
 				"feed %s: display_window %s exceeds cache_retention %s (items would be purged before they could render)",
 				PublicURL(fc.URL), fc.DisplayWindow.D(), c.Settings.CacheRetention.D())
 		}
+		if fc.FetchEvery < 0 {
+			return Errorf(EINVALID, "feed %s: fetch_every must not be negative, got %s", PublicURL(fc.URL), fc.FetchEvery.D())
+		}
 		if fc.Timezone != "" {
 			if _, err := time.LoadLocation(fc.Timezone); err != nil {
 				return Errorf(EINVALID, "feed %s: timezone %q: %v", PublicURL(fc.URL), fc.Timezone, err)

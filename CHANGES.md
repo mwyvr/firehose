@@ -8,6 +8,8 @@ Features:
 - The health page and `firehose test` say why a feed failed, not just "internal".
 - The health page says why a working feed shows nothing, and marks a feed quiet
   when it has published nothing new.
+- `fetch_every` spaces out fetches of one feed. A wait that a busy site asks for
+  is obeyed, and the health page notes a feed that asks for longer gaps.
 - Changed feed settings (filters, selectors, timezone, cache_retention) now apply
   to stories already stored.
 - Podcast episodes and changelog entries that link to one page all show.

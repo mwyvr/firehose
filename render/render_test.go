@@ -150,7 +150,7 @@ func TestRenderAllSemanticOutput(t *testing.T) {
 	if !strings.Contains(health, `<span class="health__cats">tech</span>`) {
 		t.Error("health page missing feed categories reminder")
 	}
-	if !strings.Contains(health, "backoff until") || strings.Contains(health, "next attempt") {
+	if !strings.Contains(health, "next fetch") || strings.Contains(health, "next attempt") {
 		t.Error("backoff column not renamed honestly")
 	}
 	// Footer names the build.

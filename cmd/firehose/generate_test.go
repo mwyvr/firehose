@@ -238,3 +238,36 @@ func TestHealthPageExplainsEmptyFeeds(t *testing.T) {
 		srv.Close()
 	}
 }
+
+func TestFetchEverySkipsRunsAndHintClears(t *testing.T) {
+	fetches := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fetches++
+		_, _ = fmt.Fprint(w, `<rss version="2.0"><channel><title>T</title><ttl>360</ttl></channel></rss>`)
+	}))
+	defer srv.Close()
+	run := func(extra string) string {
+		t.Helper()
+		dir := t.TempDir()
+		path := filepath.Join(dir, "config.toml")
+		conf := fmt.Sprintf("[settings]\noutput_dir = %q\ncache_db = %q\n[[output]]\nname = \"all\"\nfile = \"index.html\"\n[[feed]]\nurl = %q\n%s\n",
+			dir, filepath.Join(dir, "cache.db"), srv.URL, extra)
+		if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		fetches = 0
+		for range 2 {
+			if err := runGenerate(context.Background(), path, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return page(t, dir, "firehose.html")
+	}
+	const hint = "asks for 6 hours between fetches"
+	if got := run(""); fetches != 2 || !strings.Contains(got, hint) {
+		t.Errorf("default: %d fetches, hint %v", fetches, strings.Contains(got, hint))
+	}
+	if got := run(`fetch_every = "6h"`); fetches != 1 || strings.Contains(got, hint) {
+		t.Errorf("fetch_every: %d fetches, hint %v", fetches, strings.Contains(got, hint))
+	}
+}
