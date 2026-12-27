@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -26,7 +27,7 @@ func skipByFilters(fd *firehose.Feed, title, bodyHTML, summaryHTML, link string)
 		}
 	}
 
-	if len(fd.Include) == 0 && len(fd.IncludeURL) == 0 {
+	if !anyKeyword(fd.Include) && !anyKeyword(fd.IncludeURL) {
 		return false
 	}
 	for _, kw := range fd.Include {
@@ -42,6 +43,11 @@ func skipByFilters(fd *firehose.Feed, title, bodyHTML, summaryHTML, link string)
 		}
 	}
 	return true
+}
+
+// anyKeyword reports whether kws holds a keyword; blank ones are ignored.
+func anyKeyword(kws []string) bool {
+	return slices.ContainsFunc(kws, func(kw string) bool { return kw != "" })
 }
 
 // plainPunctuation undoes typography, so a keyword matches however it was typed.

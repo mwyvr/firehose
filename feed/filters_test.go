@@ -234,3 +234,20 @@ func TestFiltersMatchReadText(t *testing.T) {
 		}
 	}
 }
+
+func TestBlankIncludesAreIgnored(t *testing.T) {
+	for _, tt := range []struct {
+		fd   firehose.Feed
+		skip bool
+	}{
+		{firehose.Feed{Include: []string{""}}, false},
+		{firehose.Feed{IncludeURL: []string{""}}, false},
+		{firehose.Feed{Include: []string{"", "fire"}}, true},
+		{firehose.Feed{Include: []string{""}, IncludeURL: []string{"/west/"}}, true},
+		{firehose.Feed{Include: []string{"", "news"}}, false},
+	} {
+		if got := skipByFilters(&tt.fd, "News", "", "", "https://w.example/east/1"); got != tt.skip {
+			t.Errorf("include %q, include_url %q: skip %v", tt.fd.Include, tt.fd.IncludeURL, got)
+		}
+	}
+}
