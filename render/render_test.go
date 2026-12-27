@@ -678,3 +678,15 @@ func TestUntitledOutputUsesItsName(t *testing.T) {
 		}
 	}
 }
+
+func TestExcerptDropsEmptiedParagraphs(t *testing.T) {
+	for in, want := range map[string]string{
+		`<p><img src="https://x.example/a.png"></p><p>text</p>`:                          `<p>text</p>`,
+		`<ul><li><img src="https://x.example/a.png"></li></ul><p>text</p>`:               `<p>text</p>`,
+		`<table><tr><td><img src="https://x.example/a.png"></td><td>b</td></tr></table>`: `<table><tbody><tr><td></td><td>b</td></tr></tbody></table>`,
+	} {
+		if got := excerpt(&firehose.Item{BodyHTML: in}, 10, firehose.ExcerptImageNone); got != want {
+			t.Errorf("%s\n got %s\nwant %s", in, got, want)
+		}
+	}
+}

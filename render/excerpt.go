@@ -181,6 +181,19 @@ func truncateText(s string, budget int) (out string, used int, cut bool) {
 	return s, count, false // fits (a final word ending at EOS is within budget)
 }
 
+// hasContent reports whether n holds text, a line break or a rule.
+func hasContent(n *html.Node) bool {
+	if n.Type == html.TextNode {
+		return strings.TrimSpace(n.Data) != ""
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.DataAtom == atom.Br || c.DataAtom == atom.Hr || hasContent(c) {
+			return true
+		}
+	}
+	return false
+}
+
 // prune trims node n to the remaining word budget, returning nil if the node
 // should be dropped entirely. It mutates the tree in place (the tree is
 // throwaway, parsed for this call).
@@ -210,15 +223,16 @@ func prune(n *html.Node, remaining *int) *html.Node {
 	}
 
 	var next *html.Node
+	dropped := false
 	for c := n.FirstChild; c != nil; c = next {
 		next = c.NextSibling
-		if *remaining <= 0 {
+		if *remaining <= 0 || prune(c, remaining) == nil {
 			n.RemoveChild(c)
-			continue
+			dropped = true
 		}
-		if prune(c, remaining) == nil {
-			n.RemoveChild(c)
-		}
+	}
+	if dropped && !hasContent(n) && n.DataAtom != atom.Td && n.DataAtom != atom.Th {
+		return nil // it held only what was dropped
 	}
 	return n
 }
