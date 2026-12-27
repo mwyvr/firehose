@@ -7,7 +7,7 @@
 - export -section reports an unknown section.
 - The generated config shows the per-output overrides.
 - export -section with the all river's name lists every feed.
-- Changelog entries that differ only after the "#" are separate stories.
+- Changelog entries and podcast episodes that link to one page are separate stories.
 - The health page marks a feed quiet when it has published nothing new.
 - Excerpts skip image-only summaries and show an ellipsis only when cut.
 - Custom note_template schemes work, as do pages in subdirectories.
@@ -34,7 +34,14 @@ fix: one bad feed date no longer stops every run
 - Highlighted code blocks keep all their text and line breaks.
 - strip_selectors work on top-level elements; tracking pixels are removed.
 - media:thumbnail images are used as lead images.
-- Lead images skip blank and unusable addresses.
+- Lead images skip blank and unusable addresses, and any that strip_selectors removed.
+- Titles no longer show HTML entities.
+- Headings and div blocks no longer run into the text after them.
+- Links and images with a space in the address are kept.
+- Entries nested too deeply keep only their text, so they can't break the page.
+- When entries share a GUID, the newest is kept.
+- Raising cache_retention brings back older entries the feed still lists.
+- Highlighting stops after 5 seconds per feed; the remaining code stays plain.
 
 Note: the cache is migrated and every feed refetched once on the first run.
 
@@ -65,7 +72,7 @@ Note: cache rebuilds on first run after update.
 
 ## v0.2.6:
 
-govulncheck: GO-2026-6866, upgrade golang.org/x/net to v0.62.0,
+govulncheck: GO-2026-6860, upgrade golang.org/x/net to v0.62.0,
 addresses a parsing performance issue related to stray end tags.
 
 ## v0.2.5:
