@@ -5,12 +5,18 @@ VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo v0.0
 HOST    ?= 
 LDFLAGS := -ldflags "-X github.com/mwyvr/firehose.Version=$(VERSION)"
 
+# Server build. v1 runs on any x86-64 CPU; firehose gains nothing measurable
+# from v2 or v3. Set here because some distributions' Go defaults higher.
+# For ARM: make vps ARCH=arm64
+ARCH    ?= amd64
+GOAMD64 ?= v1
+
 BIN    := bin/firehose
-LINUX  := bin/firehose-linux-amd64
+LINUX  := bin/firehose-linux-$(ARCH)
 PKG    := ./cmd/firehose
 DEVDIR := build/dev
 
-.PHONY: all fmt vet test build vps dev deploy tidy snapshot clean edit bump force logs
+.PHONY: all fmt vet test build vps dev deploy tidy snapshot clean edit bump force logs purge need-host
 
 all: fmt vet test build
 
@@ -29,10 +35,9 @@ build: tidy
 		&& echo "tripwire ok: $(BIN) built without cgo" \
 		|| { echo "TRIPWIRE: $(BIN) was built with cgo"; exit 1; }
 
-# Cross-compile for lowest common denominator Virtual Private Server - often
-# QEMU with older architecture x86-64-v2 vs v3, for example.
+# Build for a Linux server, whatever machine this runs on.
 vps: tidy
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v2 go build $(LDFLAGS) -o $(LINUX) $(PKG)
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) GOAMD64=$(GOAMD64) go build $(LDFLAGS) -o $(LINUX) $(PKG)
 	@go version -m $(LINUX) | grep -q 'CGO_ENABLED=0' \
 		&& echo "tripwire ok: $(LINUX) built without cgo" \
 		|| { echo "TRIPWIRE: $(LINUX) was built with cgo"; exit 1; }
@@ -45,9 +50,13 @@ tidy:
 snapshot:
 	goreleaser release --snapshot --clean
 
+# The targets below act on a server: set HOST in .env, or make deploy HOST=name.
+need-host:
+	@test -n "$(HOST)" || { echo "set HOST in .env, or pass HOST=yourhost"; exit 1; }
+
 # Build for the VPS, upload, install, verify the deployed version, and kick an
 # immediate run.
-deploy: vps
+deploy: need-host vps
 	scp $(LINUX) $(HOST):/tmp/firehose.new
 	ssh -t $(HOST) 'sudo install -m 0755 /tmp/firehose.new /usr/local/bin/firehose \
 		&& rm -f /tmp/firehose.new \
@@ -66,27 +75,27 @@ dev: build
 	@echo "dev run complete — open $(DEVDIR)/index.html  (health: $(DEVDIR)/firehose.html)"
 
 # edit the remote config, check after
-edit:
+edit: need-host
 	ssh -t $(HOST) '$(EDITOR) /etc/firehose/config.toml \
 		&& /usr/local/bin/firehose check'
 
 # restart the service, run respecting politeness
-bump:
+bump: need-host
 	ssh -t $(HOST) 'systemctl restart firehose.service \
 		&& systemctl status firehose.service --no-pager -n 0'
 
 # bypass systemd, force full refresh; run as the cache owner so root never
 # creates files the service cannot write
-force:
+force: need-host
 	ssh -t $(HOST) 'sudo -u "$$(stat -c %U /var/lib/firehose)" /usr/local/bin/firehose -force \
 		&& systemctl status firehose.service --no-pager -n 0'
 
 # recent service logs (journald). Passwordless without sudo once your user
 # is in the systemd-journal group.
-logs:
+logs: need-host
 	ssh -t $(HOST) 'sudo journalctl -u firehose.service --no-pager -n 200'
 
-purge:
+purge: need-host
 	ssh -t $(HOST) 'sudo rm /var/lib/firehose/cache.db'
 	$(MAKE) bump
 	

@@ -19,8 +19,7 @@ builds:
       - -s -w -X github.com/mwyvr/firehose.Version=v{{ .Version }}
     goos: [linux, darwin]
     goarch: [amd64, arm64]
-    # public builds use default GOAMD64 (v1) for compatibility; the
-    # Makefile's `vps` target keeps the v2 build for known hardware.
+    goamd64: [v1] # runs on any x86-64 CPU
 
 archives:
   - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
