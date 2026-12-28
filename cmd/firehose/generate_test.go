@@ -239,6 +239,31 @@ func TestHealthPageExplainsEmptyFeeds(t *testing.T) {
 	}
 }
 
+// A feed that empties says so while its older stories still show.
+func TestHealthPageFlagsEmptiedFeed(t *testing.T) {
+	const note = "the feed has no entries"
+	items := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(w, `<rss version="2.0"><channel><title>T</title>%s</channel></rss>`, items)
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	story := `<item><guid>1</guid><title>Kept story</title></item>`
+	for i, x := range []struct {
+		items string
+		noted bool
+	}{{story, false}, {"", true}, {story, false}} {
+		items = x.items
+		generate(t, dir, srv.URL)
+		if got := page(t, dir, "firehose.html"); strings.Contains(got, note) != x.noted {
+			t.Errorf("run %d: noted = %v", i, !x.noted)
+		}
+		if !strings.Contains(page(t, dir, "index.html"), "Kept story") {
+			t.Errorf("run %d: story missing", i)
+		}
+	}
+}
+
 func TestFetchEverySkipsRunsAndHintClears(t *testing.T) {
 	fetches := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

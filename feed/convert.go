@@ -55,10 +55,13 @@ const (
 	skipUnusable
 )
 
+// NoEntries is the reason recorded for a feed that loads but lists nothing.
+const NoEntries = "the feed has no entries"
+
 // nothingKept says why none of a document's entries was kept.
 func nothingKept(total int, skipped map[skip]int) string {
 	if total == 0 {
-		return "the feed has no entries"
+		return NoEntries
 	}
 	var why []string
 	for _, s := range []struct {

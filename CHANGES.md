@@ -21,6 +21,8 @@
 - Fixed: a story whose own link is unusable keeps the links and images in its
   text. Addresses with a stray `%`, such as `/100%-off`, work, and `#` images are
   removed.
+- Fixed: the health page says when a feed has no entries, even while its older
+  stories still show.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

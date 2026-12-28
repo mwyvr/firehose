@@ -100,9 +100,11 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		if f.CanonicalURL != f.URL {
 			row.MovedTo = firehose.PublicURL(f.CanonicalURL)
 		}
-		if !row.Erroring && (row.Shown > 0 || f.LastFetched.IsZero()) {
+		switch {
+		case row.Erroring || row.Reason == feed.NoEntries: // keep the reason
+		case row.Shown > 0 || f.LastFetched.IsZero():
 			row.Reason = ""
-		} else if !row.Erroring && (row.Reason == "" || row.Cached > 0) {
+		case row.Reason == "" || row.Cached > 0:
 			row.Reason = "nothing from the last " + firehose.Span(r.cfg.WindowFor(byID[f.ID]))
 		}
 		if row.Title == "" {
