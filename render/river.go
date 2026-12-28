@@ -49,6 +49,7 @@ type pageView struct {
 	ThemeAttr   string // baked config default ("" = auto); toggle overrides
 	LinksNewTab bool   // render-time <base target="_blank">; nav pinned _self
 	Version     string
+	Atom        string // the page's Atom feed, or ""
 	Nav         []navLink
 	Items       []itemView
 }
@@ -60,6 +61,9 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 		return err
 	}
 	items = r.inWindow(now, items, meta)
+	if err := r.writeAtom(out, items, meta); err != nil {
+		return err
+	}
 
 	var alsoVia map[*firehose.Item][]string
 	if r.cfg.Settings.Dedupe {
@@ -78,6 +82,9 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 	pv.Nav = make([]navLink, len(nav))
 	copy(pv.Nav, nav)
 	pv.Root = strings.Repeat("../", strings.Count(filepath.ToSlash(filepath.Join(".", out.File)), "/"))
+	if f := out.AtomFile(); f != "" {
+		pv.Atom = pv.Root + filepath.ToSlash(f)
+	}
 	for i := range pv.Nav {
 		pv.Nav[i].Current = pv.Nav[i].File == out.File
 		pv.Nav[i].File = pv.Root + strings.TrimPrefix(pv.Nav[i].File, "/")

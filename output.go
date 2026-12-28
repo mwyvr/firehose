@@ -1,7 +1,9 @@
 package firehose
 
 import (
+	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -24,6 +26,17 @@ const (
 	ExcerptImageNone ExcerptImage = "none" // drop images from the excerpt
 )
 
+// AtomScope is how much of each story a page's Atom feed carries, resolved
+// three-tier like BodyScope.
+type AtomScope string
+
+const (
+	AtomNone    AtomScope = "none"    // page: no feed; feed: left out of them
+	AtomTitle   AtomScope = "title"   // headline only
+	AtomExcerpt AtomScope = "excerpt" // excerpt
+	AtomFull    AtomScope = "full"    // excerpt and full text
+)
+
 // Output is one rendered river page (a section, or the ALL river, or the
 // unlinked health page). Sections are not a special HTML type — an Output is
 // the same template rendered against a different ItemFilter. The only
@@ -43,6 +56,9 @@ type Output struct {
 	ExcerptImage ExcerptImage
 	ReadingTime  *bool
 
+	// Atom is resolved from settings already; a feed can still override it.
+	Atom AtomScope
+
 	// InNav controls whether this output appears in the cross-page nav strip.
 	// The firehose.html health page sets this false — generated every run, but
 	// unlinked to the "public" nav. There is no security in this scheme.
@@ -59,6 +75,20 @@ func (o *Output) IsAll() bool {
 		return true
 	}
 	return slices.Contains(o.Categories, "*")
+}
+
+// AtomFile is the page's Atom feed, relative to output_dir: its own name with
+// the extension .xml. Empty when it has none.
+func (o *Output) AtomFile() string {
+	if o.Health || o.Atom == AtomNone || o.Atom == "" {
+		return ""
+	}
+	return atomFile(o.File)
+}
+
+func atomFile(page string) string {
+	page = filepath.Join(".", page)
+	return strings.TrimSuffix(page, filepath.Ext(page)) + ".xml"
 }
 
 // Filter builds the ItemFilter for this output given the display-window cutoff

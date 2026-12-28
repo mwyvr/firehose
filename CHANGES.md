@@ -1,5 +1,11 @@
 # CHANGE LOG
 
+# UNRELEASED
+
+- Atom feeds: `atom` publishes each page as a feed too, `index.xml` beside
+  `index.html`, with titles, excerpts, or full stories. Set it overall, per page,
+  or per feed; it needs `base_url`. Off by default.
+
 ## v0.3.0:
 
 **Upgrading**: run `firehose check` first; it rejects more bad configs than

@@ -27,6 +27,7 @@ func (r *Renderer) Check() error {
 	pv := pageView{
 		ThemeAttr: r.themeAttr(),
 		Version:   firehose.Version,
+		Atom:      "check.xml",
 		SiteTitle: siteTitle, Title: "Check", Nav: nav,
 		Items: []itemView{r.itemView(it, fixtureOut, fm, true)},
 	}

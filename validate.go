@@ -50,6 +50,13 @@ func (c *Config) Validate() error {
 		return Errorf(EINVALID, "settings.excerpt_words must be >= 1")
 	}
 
+	if s.Atom != "" && !validAtomScopes[s.Atom] {
+		return Errorf(EINVALID, "settings.atom %q invalid (want none|title|excerpt|full)", s.Atom)
+	}
+	if s.BaseURL != "" && !validBaseURL(s.BaseURL) {
+		return Errorf(EINVALID, "settings.base_url %q must be an http or https address without a user, query, or fragment", PublicURL(s.BaseURL))
+	}
+
 	if len(c.Outputs) == 0 {
 		return Errorf(EINVALID, "at least one [[output]] is required")
 	}
@@ -100,6 +107,9 @@ func (c *Config) Validate() error {
 		if o.ExcerptImage != "" && !validExcerptImages[o.ExcerptImage] {
 			return Errorf(EINVALID, "output %q: excerpt_image %q invalid", o.Name, o.ExcerptImage)
 		}
+		if o.Atom != "" && !validAtomScopes[o.Atom] {
+			return Errorf(EINVALID, "output %q: atom %q invalid (want none|title|excerpt|full)", o.Name, o.Atom)
+		}
 
 		if len(o.Categories) == 0 {
 			haveAll = true
@@ -114,6 +124,28 @@ func (c *Config) Validate() error {
 				selected[strings.ToLower(cat)] = true // matching is case-insensitive
 			}
 		}
+	}
+
+	// Atom feeds, once every page's file is known.
+	for i := range c.Outputs {
+		o := &c.Outputs[i]
+		if ResolveAtom(s.Atom, o.Atom, "") == AtomNone {
+			continue
+		}
+		if s.BaseURL == "" {
+			return Errorf(EINVALID, "output %q: atom needs settings.base_url, the address output_dir is served at", o.Name)
+		}
+		target := atomFile(o.File)
+		if prev, dup := seenFile[target]; dup {
+			return Errorf(EINVALID, "output %q: its Atom feed %q would overwrite a file of output %q", o.Name, target, prev)
+		}
+		if reservedFiles[target] {
+			return Errorf(EINVALID, "output %q: its Atom feed %q is a file firehose itself writes", o.Name, target)
+		}
+		if target == cacheFile {
+			return Errorf(EINVALID, "output %q: its Atom feed %q would overwrite cache_db", o.Name, target)
+		}
+		seenFile[target] = o.Name
 	}
 
 	// Every feed category must be reachable: either an ALL river exists, or
@@ -177,6 +209,9 @@ func (c *Config) Validate() error {
 		if fd.ExcerptImage != "" && !validExcerptImages[fd.ExcerptImage] {
 			return Errorf(EINVALID, "feed %s: excerpt_image %q invalid", PublicURL(fd.URL), fd.ExcerptImage)
 		}
+		if fd.Atom != "" && !validAtomScopes[fd.Atom] {
+			return Errorf(EINVALID, "feed %s: atom %q invalid (want none|title|excerpt|full)", PublicURL(fd.URL), fd.Atom)
+		}
 		for _, cat := range fd.Categories {
 			if !validCategory(cat) {
 				return Errorf(EINVALID, "feed %s: category %q must not be blank or contain a line break", PublicURL(fd.URL), cat)
@@ -224,6 +259,13 @@ func (s Settings) cacheInOutputDir() string {
 // per line, can hold s.
 func validCategory(s string) bool {
 	return strings.TrimSpace(s) != "" && !strings.Contains(s, "\n")
+}
+
+// validBaseURL reports whether page addresses can be built on s.
+func validBaseURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" &&
+		u.User == nil && !strings.ContainsAny(s, "?#")
 }
 
 // bareHostname reports whether s is a host with no user, port, or path.

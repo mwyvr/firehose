@@ -7,6 +7,8 @@
 {{if .LinksNewTab}}<base target="_blank">
 {{end -}}
 <link rel="stylesheet" href="{{.Root}}style.css">
+{{if .Atom}}<link rel="alternate" type="application/atom+xml" title="{{.SiteTitle}} :: {{.Title}}" href="{{.Atom}}">
+{{end -}}
 <script>(function(){var d=document.documentElement;d.setAttribute("data-theme-default",d.getAttribute("data-theme")||"");try{var t=localStorage.getItem("firehose:theme");if(t==="light"||t==="dark")d.setAttribute("data-theme",t)}catch(e){}})()</script>
 <link rel="icon" href="{{.Root}}favicon.svg" type="image/svg+xml">
 <link rel="icon" href="{{.Root}}favicon.ico" sizes="32x32">
@@ -48,7 +50,7 @@
 </article>
 {{- end}}
 </main>
-<footer class="footer"><a href="https://github.com/mwyvr/firehose">firehose</a> · {{.Version}}</footer>
+<footer class="footer">{{if .Atom}}<a href="{{.Atom}}">Atom feed</a> · {{end}}<a href="https://github.com/mwyvr/firehose">firehose</a> · {{.Version}}</footer>
 <script src="{{.Root}}river.js" defer></script>
 </body>
 </html>

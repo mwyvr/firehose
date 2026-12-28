@@ -1,6 +1,7 @@
 package firehose
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -44,6 +45,11 @@ type Settings struct {
 	HighlightTheme     string       `toml:"highlight_theme"` // chroma style, light mode
 	HighlightThemeDark string       `toml:"highlight_theme_dark"`
 	LinksNewTab        bool         `toml:"links_new_tab"` // story links open in a new tab (render-time <base>)
+
+	// Atom feeds of the river pages. They need BaseURL, the address output_dir
+	// is served at.
+	Atom    AtomScope `toml:"atom"`
+	BaseURL string    `toml:"base_url"`
 
 	// Integration with the Author's CMS; NoteTemplate, when set, renders a per-item "note" link with {title} and
 	// {url} substituted (query-escaped) No backend: it is just a URL and could be used to support other CMS.
@@ -93,6 +99,7 @@ type OutputConf struct {
 	Body         BodyScope    `toml:"body"`
 	ExcerptImage ExcerptImage `toml:"excerpt_image"`
 	ReadingTime  *bool        `toml:"reading_time"`
+	Atom         AtomScope    `toml:"atom"`
 }
 
 // FeedConf is a configured feed and its per-feed overrides.
@@ -102,6 +109,7 @@ type FeedConf struct {
 	Categories     []string          `toml:"categories"`
 	Body           BodyScope         `toml:"body"`
 	ExcerptImage   ExcerptImage      `toml:"excerpt_image"`
+	Atom           AtomScope         `toml:"atom"`
 	Exclude        []string          `toml:"exclude"`
 	Include        []string          `toml:"include"`
 	StripSelectors []string          `toml:"strip_selectors"`
@@ -250,6 +258,10 @@ var validExcerptImages = map[ExcerptImage]bool{
 	ExcerptImageLead: true, ExcerptImageNone: true,
 }
 
+var validAtomScopes = map[AtomScope]bool{
+	AtomNone: true, AtomTitle: true, AtomExcerpt: true, AtomFull: true,
+}
+
 // ToOutputs converts config outputs into domain Output values, applying the
 // InNav/Health flags. The synthetic health output (firehose.html) is appended:
 // generated every run, excluded from nav.
@@ -265,6 +277,7 @@ func (c *Config) ToOutputs() []*Output {
 			Body:         oc.Body,
 			ExcerptImage: oc.ExcerptImage,
 			ReadingTime:  oc.ReadingTime,
+			Atom:         ResolveAtom(c.Settings.Atom, oc.Atom, ""),
 			InNav:        true,
 		})
 	}
@@ -312,6 +325,11 @@ func ResolveBody(settings, output, feed BodyScope) BodyScope {
 		return settings
 	}
 	return BodyFull
+}
+
+// ResolveAtom applies the same three-tier resolution to Atom feeds.
+func ResolveAtom(settings, output, feed AtomScope) AtomScope {
+	return cmp.Or(feed, output, settings, AtomNone)
 }
 
 // ResolveExcerptImage applies the same three-tier resolution for the lead-image, if any
