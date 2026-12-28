@@ -12,6 +12,13 @@
   `firehose init` is regrouped.
 - An option in the wrong section gets a warning that says where it belongs, and
   `check` ends with the number of warnings.
+- Fixed: a keyword with spaces around it, such as `" ai "`, matches at the start
+  of a story too, and keywords of only spaces are ignored.
+- Fixed: `timezone` applies to every date without a zone, such as
+  `2026-12-20 15:04`. Stories already stored keep their dates.
+- Fixed: a full text of only a tracking pixel or script gives way to the
+  description, and trackers sized `1px` or `01` are removed.
+- The first run fetches every feed in full once.
 
 ## v0.3.0:
 

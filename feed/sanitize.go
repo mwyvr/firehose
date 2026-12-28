@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/andybalholm/cascadia"
@@ -81,12 +82,7 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 	base, berr := url.Parse(baseURL)
 	resolve := berr == nil && base.IsAbs()
 
-	// Positional and sibling selectors need a parent. An element no selector
-	// names gives the top level one without adding matches.
-	root := &html.Node{Type: html.ElementNode, Data: "firehose-fragment"}
-	for _, n := range nodes {
-		root.AppendChild(n)
-	}
+	root := underRoot(nodes)
 	stripNodes(root, strip)
 	dropEmptyImages(root)
 	keepBlocks(root)
@@ -104,6 +100,16 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 
 	clean = htmlx.Rewrite(policy.Sanitize(buf.String()))
 	return clean, countWords(clean)
+}
+
+// underRoot gives a fragment's top level a parent, which positional and sibling
+// selectors need. Its name is one that no selector uses.
+func underRoot(nodes []*html.Node) *html.Node {
+	root := &html.Node{Type: html.ElementNode, Data: "firehose-fragment"}
+	for _, n := range nodes {
+		root.AppendChild(n)
+	}
+	return root
 }
 
 // textOnly keeps text alone, with spaces where tags were.
@@ -317,8 +323,8 @@ func blankSrc(n *html.Node) bool {
 func tiny(n *html.Node, attr string) bool {
 	for _, a := range n.Attr {
 		if a.Key == attr {
-			v := strings.TrimSpace(a.Val)
-			return v == "0" || v == "1"
+			size, err := strconv.Atoi(strings.TrimSuffix(strings.TrimSpace(a.Val), "px"))
+			return err == nil && (size == 0 || size == 1)
 		}
 	}
 	return false

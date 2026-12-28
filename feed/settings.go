@@ -26,7 +26,8 @@ import (
 // 4: blank images, lead image addresses, nested quotes.
 // 5: quotes after an ellipsis.
 // 6: entities in titles, text blocks, spaces in addresses, repeated GUIDs.
-const pipelineVersion = 6
+// 7: full texts with nothing to see, more tracking pixels.
+const pipelineVersion = 7
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

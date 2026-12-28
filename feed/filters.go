@@ -13,15 +13,15 @@ import (
 // skipByFilters reports whether the feed's filters drop a story. Any exclude drops
 // it; if there are includes, one must match.
 func skipByFilters(fd *firehose.Feed, title, bodyHTML, summaryHTML, link string) bool {
-	hay := foldText(title + " " + visibleText(bodyHTML) + " " + visibleText(summaryHTML))
+	hay := foldText(" " + title + " " + visibleText(bodyHTML) + " " + visibleText(summaryHTML))
 	for _, kw := range fd.Exclude {
-		if kw != "" && strings.Contains(hay, foldText(kw)) {
+		if !blank(kw) && strings.Contains(hay, foldText(kw)) {
 			return true
 		}
 	}
 	l := strings.ToLower(link)
 	for _, kw := range fd.ExcludeURL {
-		if kw != "" && strings.Contains(l, strings.ToLower(kw)) {
+		if !blank(kw) && strings.Contains(l, strings.ToLower(kw)) {
 			return true
 		}
 	}
@@ -30,13 +30,13 @@ func skipByFilters(fd *firehose.Feed, title, bodyHTML, summaryHTML, link string)
 		return false
 	}
 	for _, kw := range fd.Include {
-		if kw != "" && strings.Contains(hay, foldText(kw)) {
+		if !blank(kw) && strings.Contains(hay, foldText(kw)) {
 			return false
 		}
 	}
 	if link != "" {
 		for _, kw := range fd.IncludeURL {
-			if kw != "" && strings.Contains(l, strings.ToLower(kw)) {
+			if !blank(kw) && strings.Contains(l, strings.ToLower(kw)) {
 				return false
 			}
 		}
@@ -46,8 +46,10 @@ func skipByFilters(fd *firehose.Feed, title, bodyHTML, summaryHTML, link string)
 
 // anyKeyword reports whether kws holds a keyword; blank ones are ignored.
 func anyKeyword(kws []string) bool {
-	return slices.ContainsFunc(kws, func(kw string) bool { return kw != "" })
+	return slices.ContainsFunc(kws, func(kw string) bool { return !blank(kw) })
 }
+
+func blank(kw string) bool { return strings.TrimSpace(kw) == "" }
 
 // plainPunctuation undoes typography, so a keyword matches however it was typed.
 var plainPunctuation = strings.NewReplacer(

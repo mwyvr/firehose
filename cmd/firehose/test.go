@@ -87,7 +87,7 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 		fmt.Println("note: the feed has no entries at the moment")
 	}
 	if p.DatesRescued > 0 {
-		fmt.Printf("dates: %d of %d items rescued via loose layouts (zoneless = %s)\n", p.DatesRescued, p.ItemCount, p.Timezone)
+		fmt.Printf("dates: %d of %d items name no time zone (%s assumed)\n", p.DatesRescued, p.ItemCount, p.Timezone)
 	}
 	if p.DatesUnparsed > 0 {
 		fmt.Printf("dates: %d of %d items have NO parseable date — those are dated\n", p.DatesUnparsed, p.ItemCount)
@@ -103,7 +103,7 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 		case feed.DateFromFeed:
 			fmt.Printf("    published: %s\n", it.Published)
 		case feed.DateRescued:
-			fmt.Printf("    published: %s (rescued: loose layout, %s assumed)\n", it.Published, p.Timezone)
+			fmt.Printf("    published: %s (no time zone given, %s assumed)\n", it.Published, p.Timezone)
 		default:
 			fmt.Printf("    published: UNPARSED raw=%q\n", it.PublishedRaw)
 		}

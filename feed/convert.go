@@ -156,9 +156,16 @@ func selectBody(entry *gofeed.Item) (raw, summaryRaw string, fullContent bool) {
 	return raw, summaryRaw, fullContent
 }
 
-// blankHTML reports whether a fragment has neither text nor an image.
+// blankHTML reports whether a fragment would leave a reader nothing to see: no
+// text, and no image but trackers.
 func blankHTML(fragment string) bool {
-	return strings.TrimSpace(textContent(fragment)) == "" && firstImgSrc(fragment) == ""
+	nodes, err := parseFragment(fragment)
+	if err != nil {
+		return false // nested too deeply; sanitize keeps its text
+	}
+	root := underRoot(nodes)
+	dropEmptyImages(root)
+	return !hasContent(root)
 }
 
 // renderVoice cleans a body and its summary for publishing and counts the body's

@@ -106,7 +106,10 @@ func TestLeadImageSkipsUnusable(t *testing.T) {
 }
 
 func TestBlankContentFallsBackToSummary(t *testing.T) {
-	for _, blank := range []string{" ", "&nbsp;", "<p> </p>"} {
+	for _, blank := range []string{
+		" ", "&nbsp;", "<p> </p>", "<script>track()</script>", "<style>p{}</style>", `<img src="">`,
+		`<p><img src="https://t.example/p.gif" width="1" height="1"></p>`,
+	} {
 		items := `<item><guid>1</guid><description>useful</description><content:encoded><![CDATA[` + blank + `]]></content:encoded></item>`
 		if got := itemsOf(t, items)[0]; got.BodyHTML != "useful" || got.FullContent {
 			t.Errorf("%q: body %q, full %v", blank, got.BodyHTML, got.FullContent)

@@ -151,13 +151,35 @@ func TestParseLooseDateInLocation(t *testing.T) {
 
 func TestZonelessDatesUseFeedZone(t *testing.T) {
 	loc := feedLocation("America/Edmonton")
-	for _, raw := range []string{"Mon, 2 January 2006 15:04:05", "Mon, 2 Jan 2006 15:04:05", "2 January 2006 15:04:05", "2006-01-02 15:04:05"} {
+	at := func(h, m, s int, loc *time.Location) time.Time { return time.Date(2006, 1, 2, h, m, s, 0, loc) }
+	for raw, want := range map[string]time.Time{
+		"Mon, 2 January 2006 15:04:05": at(15, 4, 5, loc),
+		"Mon, 2 Jan 2006 15:04:05":     at(15, 4, 5, loc),
+		"2 January 2006 15:04:05":      at(15, 4, 5, loc),
+		"2006-01-02 15:04:05":          at(15, 4, 5, loc),
+		"2006-01-02T15:04:05":          at(15, 4, 5, loc),
+		"2006-01-02 15:04":             at(15, 4, 0, loc),
+		"Mon, 2 Jan 2006 15:04":        at(15, 4, 0, loc),
+		"Mon Jan  2 15:04:05 2006":     at(15, 4, 5, loc),
+		"January 2, 2006 3:04 PM":      at(15, 4, 0, loc),
+		"2006-01-02":                   at(0, 0, 0, loc),
+		"02-01-2006":                   at(0, 0, 0, loc),
+
+		"2006-01-02T15:04:05Z":            at(15, 4, 5, time.UTC),
+		"2006-01-02T15:04:05+05:00":       at(10, 4, 5, time.UTC),
+		"2006-01-02T15:04-07:00":          at(22, 4, 0, time.UTC),
+		"Mon, 02 Jan 2006 15:04:05 -0700": at(22, 4, 5, time.UTC),
+		"Mon Jan 02 15:04:05 -0700 2006":  at(22, 4, 5, time.UTC),
+		"Mon, 02 Jan 2006 15 -0700":       at(22, 0, 0, time.UTC),
+		"02 Jan 06 15:04 PST":             at(23, 4, 0, time.UTC),
+		"Mon, 02 Jan 2006 15:04:05 GMT":   at(15, 4, 5, time.UTC),
+	} {
 		p, err := gofeed.NewParser().ParseString(`<rss version="2.0"><channel><item><pubDate>` + raw + `</pubDate></item></channel></rss>`)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got, _ := resolvePublished(p.Items[0], loc)
-		if want := time.Date(2006, 1, 2, 15, 4, 5, 0, loc); !got.Equal(want) {
+		if !got.Equal(want) {
 			t.Errorf("%q: %v, want %v", raw, got, want)
 		}
 	}

@@ -45,6 +45,18 @@ func TestTrackingPixelDropped(t *testing.T) {
 	}
 }
 
+func TestImageSizes(t *testing.T) {
+	for size, kept := range map[string]bool{
+		"0": false, "1": false, "01": false, "1px": false, " 1px ": false,
+		"2": true, "10": true, "100%": true, "1%": true, "1.5": true, "": true, "auto": true,
+	} {
+		got, _ := sanitize(`<img src="https://t.example/p.gif" width="`+size+`" height="`+size+`">`, "", nil)
+		if strings.Contains(got, "<img") != kept {
+			t.Errorf("size %q: kept = %v, want %v", size, !kept, kept)
+		}
+	}
+}
+
 func TestBlankImagesDropped(t *testing.T) {
 	for _, blank := range []string{`<img src="">`, `<img src=" " alt="x">`, `<img data-src="/lazy.jpg">`} {
 		clean, _ := sanitize(`<p>`+blank+`text <img src="/real.jpg"></p>`, "https://x.example/story", nil)

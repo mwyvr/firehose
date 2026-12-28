@@ -225,6 +225,20 @@ func TestFiltersMatchReadText(t *testing.T) {
 	}
 }
 
+// " ai " asks for a whole word, wherever it is in the story.
+func TestWholeWordAtEitherEnd(t *testing.T) {
+	for title, want := range map[string]bool{
+		"AI chips ship": true, "New AI chips": true, "All about AI": true, "AI": true, "Aid arrives": false, "Thai food": false,
+	} {
+		if got := skipByFilters(&firehose.Feed{Exclude: []string{" ai "}}, title, "", "", ""); got != want {
+			t.Errorf("exclude, %q: dropped = %v, want %v", title, got, want)
+		}
+		if got := skipByFilters(&firehose.Feed{Include: []string{" ai "}}, title, "", "", ""); got == want {
+			t.Errorf("include, %q: dropped = %v", title, got)
+		}
+	}
+}
+
 func TestBlankIncludesAreIgnored(t *testing.T) {
 	for _, tt := range []struct {
 		fd   firehose.Feed
@@ -232,6 +246,8 @@ func TestBlankIncludesAreIgnored(t *testing.T) {
 	}{
 		{firehose.Feed{Include: []string{""}}, false},
 		{firehose.Feed{IncludeURL: []string{""}}, false},
+		{firehose.Feed{Include: []string{" "}}, false},
+		{firehose.Feed{Exclude: []string{" ", "\t"}, ExcludeURL: []string{" "}}, false},
 		{firehose.Feed{Include: []string{"", "fire"}}, true},
 		{firehose.Feed{Include: []string{""}, IncludeURL: []string{"/west/"}}, true},
 		{firehose.Feed{Include: []string{"", "news"}}, false},
