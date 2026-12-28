@@ -22,8 +22,15 @@ func runCheck(configPath string) error {
 	if err := r.Check(); err != nil {
 		return fmt.Errorf("check failed: %w", err)
 	}
-	fmt.Printf("config OK: %d feeds, %d outputs (+health), tz=%s; templates OK\n",
-		len(cfg.Feeds), len(cfg.Outputs), cfg.Location)
+	verdict := "config OK"
+	switch n := len(cfg.Warnings); {
+	case n == 1:
+		verdict += ", 1 warning"
+	case n > 1:
+		verdict += fmt.Sprintf(", %d warnings", n)
+	}
+	fmt.Printf("%s: %d feeds, %d outputs (+health), tz=%s; templates OK\n",
+		verdict, len(cfg.Feeds), len(cfg.Outputs), cfg.Location)
 	return nil
 }
 

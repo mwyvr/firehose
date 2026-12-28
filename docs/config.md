@@ -7,6 +7,13 @@ An option set on a feed wins over the same one on an output (a page), which wins
 over `[settings]`. The most specific one wins even when it is the larger, so
 `atom_items = 50` on a page beats `atom_items = 10` in `[settings]`.
 
+Two limits are easily mixed up:
+
+- `max_items` limits what comes in: how many stories one source feed may put on a
+  page. Set it on a `[[feed]]`, or in `[settings]` for every feed.
+- `atom_items` limits what goes out: how many stories a published Atom feed
+  carries. Set it on an `[[output]]`, or in `[settings]` for every page.
+
 Changes take effect at the next run. Changed filters on a feed that isn't due
 yet wait for its next fetch.
 

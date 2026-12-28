@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// probe returns everything `firehose test` shows for a URL.
-func probe(t *testing.T, url string) string {
+// captureStdout returns what f prints, and its error if it has one.
+func captureStdout(t *testing.T, f func() error) string {
 	t.Helper()
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -19,7 +19,7 @@ func probe(t *testing.T, url string) string {
 	}
 	stdout := os.Stdout
 	os.Stdout = w
-	err = runTest(context.Background(), t.TempDir()+"/none.toml", []string{url})
+	err = f()
 	os.Stdout = stdout
 	_ = w.Close()
 	out, _ := io.ReadAll(r)
@@ -27,6 +27,14 @@ func probe(t *testing.T, url string) string {
 		return string(out) + err.Error()
 	}
 	return string(out)
+}
+
+// probe returns everything `firehose test` shows for a URL.
+func probe(t *testing.T, url string) string {
+	t.Helper()
+	return captureStdout(t, func() error {
+		return runTest(context.Background(), t.TempDir()+"/none.toml", []string{url})
+	})
 }
 
 func TestProbeHidesCredentials(t *testing.T) {

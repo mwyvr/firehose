@@ -10,6 +10,8 @@
   feed. No limit by default.
 - `docs/config.md` describes every feed and output option. The example feed from
   `firehose init` is regrouped.
+- An option in the wrong section gets a warning that says where it belongs, and
+  `check` ends with the number of warnings.
 
 ## v0.3.0:
 

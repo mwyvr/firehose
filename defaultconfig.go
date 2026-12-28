@@ -82,9 +82,9 @@ body            = %q     # title | excerpt | full | excerpt+expand
 excerpt_words   = %d     # word budget for excerpt scopes
 excerpt_image   = %q     # lead | none: first image in excerpts
 atom            = %q     # none | title | excerpt | full: an Atom feed of each page
-atom_items      = %d    # newest stories in each Atom feed; 0 = no limit
+atom_items      = %d    # what goes out: newest stories in each published Atom feed; 0 = no limit
 # base_url      = "https://news.example.org/"  # where output_dir is served; atom needs it
-max_items       = 0      # most stories one feed may have on a page; 0 = no limit
+max_items       = 0      # what comes in: most stories one source feed may put on a page; 0 = no limit
 theme           = "auto" # auto | light | dark; the in-page toggle overrides per browser
 typography      = true   # normalize quotes/dashes/ellipses (never inside code)
 reading_time    = true   # show "~N min" in the item meta line
@@ -132,7 +132,7 @@ categories = ["example"]
 # excerpt_image = "none"
 # reading_time  = false
 # atom          = "excerpt"
-# atom_items    = 50          # wins over [settings], higher or lower
+# atom_items    = 50          # most stories in this page's Atom feed
 
 # Feeds: only url is required. Every other option is shown commented; uncomment
 # the ones a feed needs. All are described in docs/config.md.
@@ -145,7 +145,7 @@ categories = ["example"]               # the sections it appears in; may be seve
 # body            = "excerpt+expand"   # title | excerpt | full | excerpt+expand
 # excerpt_image   = "lead"             # lead | none
 # display_window  = "720h"             # for a slow feed; at most cache_retention
-# max_items       = 5                  # for a busy feed; 0 = no limit
+# max_items       = 5                  # most of its stories on a page; 0 = no limit
 # atom            = "excerpt"          # none | title | excerpt | full; none leaves it out
 
 # Which stories to keep. Excludes always drop. With any include, text or URL, a

@@ -2,7 +2,7 @@ package firehose
 
 import (
 	"cmp"
-	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -176,9 +176,12 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	cfg.Fonts.noRemote = md.IsDefined("fonts", "css_url") && cfg.Fonts.CSSURL == ""
 
-	// misspelled or unknown keys are not fatal
+	// misspelled, misplaced, or unknown keys are not fatal; several feeds may
+	// have the same one
 	for _, key := range md.Undecoded() {
-		cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("unknown config key %q", key.String()))
+		if w := unusedKey(key); !slices.Contains(cfg.Warnings, w) {
+			cfg.Warnings = append(cfg.Warnings, w)
+		}
 	}
 
 	// A bare absolute path is a local feed
