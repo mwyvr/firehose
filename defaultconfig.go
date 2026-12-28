@@ -132,40 +132,44 @@ categories = ["example"]
 # excerpt_image = "none"
 # reading_time  = false
 # atom          = "excerpt"
-# atom_items    = 50
+# atom_items    = 50          # wins over [settings], higher or lower
 
-# Feeds: categories place a feed into sections; a feed may have several.
+# Feeds: only url is required. Every other option is shown commented; uncomment
+# the ones a feed needs. All are described in docs/config.md.
 [[feed]]
 url        = "https://example.org/feed.xml"
-categories = ["example"]
-# title           = "Override Title"    # wins over the feed's self-reported title
-# body            = "excerpt+expand"    # per-feed override
-# excerpt_image   = "lead"
-# max_items       = 5                   # for a busy feed
-# atom            = "excerpt"           # "none" leaves it out of the Atom feeds
-# Per-feed UA override. Probe with and without when adding a new feed as some CDNs
-# block our honest robot UA, while others welcome it. firehose test | firehose test -ua "Mozilla..."
+categories = ["example"]               # the sections it appears in; may be several
+# title           = "Override Title"   # wins over the feed's self-reported title
+
+# How its stories look: these win over the output's and [settings].
+# body            = "excerpt+expand"   # title | excerpt | full | excerpt+expand
+# excerpt_image   = "lead"             # lead | none
+# display_window  = "720h"             # for a slow feed; at most cache_retention
+# max_items       = 5                  # for a busy feed; 0 = no limit
+# atom            = "excerpt"          # none | title | excerpt | full; none leaves it out
+
+# Which stories to keep. Excludes always drop. With any include, text or URL, a
+# story must match at least one. Text matches the title, body, and description.
+# exclude         = ["sponsored"]
+# exclude_url     = ["/sponsored/"]    # part of the story's link
+# include         = ["peace river"]
+# include_url     = ["/west/"]
+
+# Repairs.
+# strip_selectors = ["div.sharedaddy"] # CSS selectors of cruft to remove
+# timezone        = "America/Edmonton" # of dates that come without a zone
+# rewrite_host    = { "wrong.example" = "right.example" }  # in links and GUIDs; covers subdomains
+
+# Fetching. Some sites block an honest robot; compare "firehose test URL" with
+# "firehose test -ua 'Mozilla/5.0 ...' URL" before setting user_agent.
+# fetch_every     = "6h"               # least time between fetches; default every run
 # user_agent      = "Mozilla/5.0 ..."
-# fetch_every     = "6h"                # least time between fetches; default every run
 # headers         = { "Accept-Language" = "en-CA" }  # extra request headers
-# exclude         = ["sponsored"]       # drop items matching these keywords
-#                     # (include/exclude match title, body, and description)
-# include_url     = ["/west/"]          # include evidence from the link path
-# timezone        = "America/Edmonton"  # zone of zoneless dates in this feed
-#                     # (rescue parser only; display zone is settings.timezone)
-# exclude_url     = ["/sponsored/"]     # drop items whose link contains any
-#                     # excludes always drop; if any includes exist (text or
-#                     # URL), an item is kept when ANY of them matches (OR)
-# include         = []                  # keep only matching items
-# strip_selectors = ["div.sharedaddy"]  # remove cruft nodes post-parse
-# A local feed document (e.g. from a scraper). Give the full path after file://.
+
+# A local feed document, such as a scraper's: the full path after file://.
 # [[feed]]
 # url        = "file:///var/lib/hydrant/feeds/site.xml"
-# categories = ["scraped"]
-# display_window  = "1440h"             # per-feed window (slow civic feeds); must fit cache_retention
-# Fix feeds that emit another site's hostname in item links and GUIDs.
-# A key matches itself and its subdomains ("wrong.example" covers www).
-# rewrite_host    = { "wrong.example" = "right.example" }
+# categories = ["example"]
 `,
 		compactDuration(d.Settings.DisplayWindow.D()),
 		compactDuration(d.Settings.CacheRetention.D()),

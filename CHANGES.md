@@ -8,6 +8,8 @@
   its newest 200 stories.
 - `max_items` limits how many stories one feed may have on a page, overall or per
   feed. No limit by default.
+- `docs/config.md` describes every feed and output option. The example feed from
+  `firehose init` is regrouped.
 
 ## v0.3.0:
 

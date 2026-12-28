@@ -1,0 +1,102 @@
+# Configuration
+
+`firehose init` writes a complete config with every option and its default.
+`firehose check` validates yours and warns about misspelled options.
+
+An option set on a feed wins over the same one on an output (a page), which wins
+over `[settings]`. The most specific one wins even when it is the larger, so
+`atom_items = 50` on a page beats `atom_items = 10` in `[settings]`.
+
+Changes take effect at the next run. Changed filters on a feed that isn't due
+yet wait for its next fetch.
+
+## An example
+
+```toml
+[settings]
+output_dir = "/var/www/firehose"
+cache_db   = "/var/lib/firehose/cache.db"
+base_url   = "https://news.example.org/"
+body       = "excerpt"
+atom       = "excerpt"
+atom_items = 100
+
+[[output]]
+name       = "all"
+file       = "index.html"
+title      = "Everything"
+categories = ["*"]
+
+[[output]]
+name       = "local"
+file       = "local.html"
+title      = "Local news"
+categories = ["local"]
+atom_items = 25                      # this page's Atom feed only
+
+# A plain feed needs only this much.
+[[feed]]
+url        = "https://blog.example.org/feed.xml"
+categories = ["tech"]
+
+# A busy one, tamed.
+[[feed]]
+url         = "https://paper.example.net/rss"
+title       = "The Paper"
+categories  = ["local", "news"]
+max_items   = 5
+exclude     = ["horoscope", "sponsored"]
+exclude_url = ["/sports/"]
+fetch_every = "4h"
+
+# A slow one, kept visible for longer.
+[[feed]]
+url            = "https://town.example.ca/notices.xml"
+categories     = ["local"]
+display_window = "720h"
+body           = "full"
+atom           = "none"              # on the page, but not in the Atom feeds
+```
+
+## `[[feed]]`
+
+Only `url` is required.
+
+| Option            | Example                       | What it does |
+| ----------------- | ----------------------------- | ------------ |
+| `url`             | `"https://example.org/feed"`  | The feed's address, or `file://` and a full path for a local file. |
+| `title`           | `"The Paper"`                 | Replaces the feed's own title. |
+| `categories`      | `["local", "news"]`           | The sections it appears in. |
+| `body`            | `"excerpt"`                   | `title`, `excerpt`, `full`, or `excerpt+expand`. |
+| `excerpt_image`   | `"lead"`                      | `lead` shows the first image with an excerpt; `none` doesn't. |
+| `display_window`  | `"720h"`                      | How long its stories show. At most `cache_retention`. |
+| `max_items`       | `5`                           | Most stories it may have on a page, and in that page's Atom feed. 0 is no limit. |
+| `atom`            | `"excerpt"`                   | What the Atom feeds carry of it: `none`, `title`, `excerpt`, or `full`. Only pages that have an Atom feed. |
+| `exclude`         | `["sponsored"]`               | Drops stories with any of these words in the title or text. |
+| `exclude_url`     | `["/sports/"]`                | Drops stories with any of these in the link. |
+| `include`         | `["peace river"]`             | Keeps only stories that match an `include` or `include_url`. |
+| `include_url`     | `["/west/"]`                  | The same, for the link. |
+| `strip_selectors` | `["div.share"]`               | Removes these parts of each story, by CSS selector. |
+| `timezone`        | `"America/Edmonton"`          | The zone of dates that come without one. |
+| `rewrite_host`    | `{ "wrong.example" = "right.example" }` | Corrects the host in links and GUIDs, subdomains included. |
+| `fetch_every`     | `"6h"`                        | Least time between fetches. By default, every run. |
+| `user_agent`      | `"Mozilla/5.0 ..."`           | Replaces firehose's own, for sites that block it. |
+| `headers`         | `{ "Accept-Language" = "fr" }` | Extra request headers. |
+
+Text matching ignores case. Excludes win over includes.
+
+## `[[output]]`
+
+Each output is a page. `name` and `file` are required.
+
+| Option          | Example           | What it does |
+| --------------- | ----------------- | ------------ |
+| `name`          | `"local"`         | Its identifier, as in `firehose export -section local`. |
+| `file`          | `"local.html"`    | The file to write, inside `output_dir`. |
+| `title`         | `"Local news"`    | Its heading and menu entry. By default, `name`. |
+| `categories`    | `["local"]`       | Which feeds it shows. `["*"]`, or none, shows all. |
+| `body`          | `"excerpt"`       | As for a feed. |
+| `excerpt_image` | `"lead"`          | As for a feed. |
+| `reading_time`  | `false`           | Shows or hides "~3 min". |
+| `atom`          | `"full"`          | What this page's Atom feed carries. `none` writes no feed. |
+| `atom_items`    | `25`              | Most stories in its Atom feed. 0 is no limit. |
