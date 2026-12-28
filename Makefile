@@ -17,7 +17,7 @@ PKG    := ./cmd/firehose
 DEVDIR := build/dev
 
 .PHONY: all fmt vet test build vps dev deploy tidy snapshot clean edit bump force logs purge need-host \
-	check lint race dead smoke
+	check lint race cover dead smoke
 
 all: fmt vet test build
 
@@ -32,7 +32,7 @@ test:
 
 # What CI runs, before a push or a tag. Needs golangci-lint, and deadcode:
 # go install golang.org/x/tools/cmd/deadcode@latest
-check: fmt vet lint race dead smoke vps
+check: fmt vet lint cover dead smoke vps
 	@echo "check ok"
 
 lint:
@@ -40,6 +40,12 @@ lint:
 
 race:
 	go test -race ./...
+
+# race, plus a coverage profile; mock is only test helpers
+cover:
+	@mkdir -p build
+	go test -race -coverprofile=build/coverage.out $$(go list ./... | grep -v /mock)
+	@go tool cover -func=build/coverage.out | tail -1
 
 # deadcode succeeds even when it finds some
 dead:
