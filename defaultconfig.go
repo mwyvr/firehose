@@ -16,6 +16,7 @@ func DefaultConfig() *Config {
 			ExcerptWords:       60,
 			ExcerptImage:       ExcerptImageNone,
 			Atom:               AtomNone,
+			AtomItems:          200,
 			Theme:              "auto",
 			Typography:         true,
 			ReadingTime:        true,
@@ -81,7 +82,9 @@ body            = %q     # title | excerpt | full | excerpt+expand
 excerpt_words   = %d     # word budget for excerpt scopes
 excerpt_image   = %q     # lead | none: first image in excerpts
 atom            = %q     # none | title | excerpt | full: an Atom feed of each page
+atom_items      = %d    # newest stories in each Atom feed; 0 = no limit
 # base_url      = "https://news.example.org/"  # where output_dir is served; atom needs it
+max_items       = 0      # most stories one feed may have on a page; 0 = no limit
 theme           = "auto" # auto | light | dark; the in-page toggle overrides per browser
 typography      = true   # normalize quotes/dashes/ellipses (never inside code)
 reading_time    = true   # show "~N min" in the item meta line
@@ -129,6 +132,7 @@ categories = ["example"]
 # excerpt_image = "none"
 # reading_time  = false
 # atom          = "excerpt"
+# atom_items    = 50
 
 # Feeds: categories place a feed into sections; a feed may have several.
 [[feed]]
@@ -137,6 +141,7 @@ categories = ["example"]
 # title           = "Override Title"    # wins over the feed's self-reported title
 # body            = "excerpt+expand"    # per-feed override
 # excerpt_image   = "lead"
+# max_items       = 5                   # for a busy feed
 # atom            = "excerpt"           # "none" leaves it out of the Atom feeds
 # Per-feed UA override. Probe with and without when adding a new feed as some CDNs
 # block our honest robot UA, while others welcome it. firehose test | firehose test -ua "Mozilla..."
@@ -168,6 +173,7 @@ categories = ["example"]
 		d.Settings.ExcerptWords,
 		string(d.Settings.ExcerptImage),
 		string(d.Settings.Atom),
+		d.Settings.AtomItems,
 		d.Settings.HighlightTheme,
 		d.Settings.HighlightThemeDark,
 		defaultConcurrency,

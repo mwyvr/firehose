@@ -108,6 +108,10 @@ func (r *Renderer) atom(out *firehose.Output, items []*firehose.Item, meta map[i
 	if r.cfg.Settings.Dedupe {
 		items, _ = dedupeItems(items, meta, r.feedOrder(meta))
 	}
+	items = r.limitPerFeed(items, meta)
+	if out.AtomItems > 0 && len(items) > out.AtomItems {
+		items = items[:out.AtomItems]
+	}
 
 	doc := atomFeed{
 		Base:    page[:strings.LastIndex(page, "/")+1],

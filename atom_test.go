@@ -31,6 +31,10 @@ func TestAtomValidation(t *testing.T) {
 			atomOn(c)
 			c.Outputs = append(c.Outputs, OutputConf{Name: "x", File: "/index.htm"})
 		}, "overwrite a file"},
+		{"negative atom_items", func(c *Config) { c.Settings.AtomItems = -1 }, "atom_items"},
+		{"negative max_items", func(c *Config) { c.Settings.MaxItems = -1 }, "max_items"},
+		{"negative page atom_items", func(c *Config) { c.Outputs[0].AtomItems = new(-1) }, "atom_items"},
+		{"negative feed max_items", func(c *Config) { c.Feeds[0].MaxItems = new(-1) }, "max_items"},
 		{"the cache", func(c *Config) { atomOn(c); c.Settings.CacheDB = "/out/index.xml" }, "overwrite cache_db"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

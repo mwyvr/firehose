@@ -4,7 +4,10 @@
 
 - Atom feeds: `atom` publishes each page as a feed too, `index.xml` beside
   `index.html`, with titles, excerpts, or full stories. Set it overall, per page,
-  or per feed; it needs `base_url`. Off by default.
+  or per feed; it needs `base_url`. Off by default. `atom_items` limits each to
+  its newest 200 stories.
+- `max_items` limits how many stories one feed may have on a page, overall or per
+  feed. No limit by default.
 
 ## v0.3.0:
 

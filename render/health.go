@@ -24,7 +24,7 @@ type healthRow struct {
 	LastFetched  timeCell
 	LastSuccess  timeCell
 	NextEarliest timeCell
-	Shown        int // items currently in this feed's display window
+	Shown        int // items in this feed's display window, up to max_items
 	Cached       int // items in the cache (within retention)
 	Erroring     bool
 	Quiet        bool
@@ -70,6 +70,12 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		cached[st.FeedID]++
 		if !st.Published.Before(now.Add(-r.cfg.WindowFor(byID[st.FeedID]))) {
 			shown[st.FeedID]++
+		}
+	}
+
+	for id, n := range shown {
+		if limit := r.cfg.MaxItemsFor(byID[id]); limit > 0 {
+			shown[id] = min(n, limit)
 		}
 	}
 

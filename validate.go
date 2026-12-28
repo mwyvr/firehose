@@ -50,6 +50,9 @@ func (c *Config) Validate() error {
 		return Errorf(EINVALID, "settings.excerpt_words must be >= 1")
 	}
 
+	if s.MaxItems < 0 || s.AtomItems < 0 {
+		return Errorf(EINVALID, "settings.max_items and settings.atom_items must not be negative (0 means no limit)")
+	}
 	if s.Atom != "" && !validAtomScopes[s.Atom] {
 		return Errorf(EINVALID, "settings.atom %q invalid (want none|title|excerpt|full)", s.Atom)
 	}
@@ -110,6 +113,9 @@ func (c *Config) Validate() error {
 		if o.Atom != "" && !validAtomScopes[o.Atom] {
 			return Errorf(EINVALID, "output %q: atom %q invalid (want none|title|excerpt|full)", o.Name, o.Atom)
 		}
+		if orDefault(o.AtomItems, 0) < 0 {
+			return Errorf(EINVALID, "output %q: atom_items must not be negative (0 means no limit)", o.Name)
+		}
 
 		if len(o.Categories) == 0 {
 			haveAll = true
@@ -165,6 +171,9 @@ func (c *Config) Validate() error {
 			return Errorf(EINVALID,
 				"feed %s: display_window %s exceeds cache_retention %s (items would be purged before they could render)",
 				PublicURL(fc.URL), fc.DisplayWindow.D(), c.Settings.CacheRetention.D())
+		}
+		if orDefault(fc.MaxItems, 0) < 0 {
+			return Errorf(EINVALID, "feed %s: max_items must not be negative (0 means no limit)", PublicURL(fc.URL))
 		}
 		if fc.FetchEvery < 0 {
 			return Errorf(EINVALID, "feed %s: fetch_every must not be negative, got %s", PublicURL(fc.URL), fc.FetchEvery.D())

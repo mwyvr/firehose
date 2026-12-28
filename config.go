@@ -46,10 +46,16 @@ type Settings struct {
 	HighlightThemeDark string       `toml:"highlight_theme_dark"`
 	LinksNewTab        bool         `toml:"links_new_tab"` // story links open in a new tab (render-time <base>)
 
+	// MaxItems is the most stories one feed may have on a page; 0 is no limit.
+	MaxItems int `toml:"max_items"`
+
 	// Atom feeds of the river pages. They need BaseURL, the address output_dir
 	// is served at.
 	Atom    AtomScope `toml:"atom"`
 	BaseURL string    `toml:"base_url"`
+
+	// AtomItems is the most stories an Atom feed carries; 0 is no limit.
+	AtomItems int `toml:"atom_items"`
 
 	// Integration with the Author's CMS; NoteTemplate, when set, renders a per-item "note" link with {title} and
 	// {url} substituted (query-escaped) No backend: it is just a URL and could be used to support other CMS.
@@ -100,6 +106,7 @@ type OutputConf struct {
 	ExcerptImage ExcerptImage `toml:"excerpt_image"`
 	ReadingTime  *bool        `toml:"reading_time"`
 	Atom         AtomScope    `toml:"atom"`
+	AtomItems    *int         `toml:"atom_items"`
 }
 
 // FeedConf is a configured feed and its per-feed overrides.
@@ -110,6 +117,7 @@ type FeedConf struct {
 	Body           BodyScope         `toml:"body"`
 	ExcerptImage   ExcerptImage      `toml:"excerpt_image"`
 	Atom           AtomScope         `toml:"atom"`
+	MaxItems       *int              `toml:"max_items"`
 	Exclude        []string          `toml:"exclude"`
 	Include        []string          `toml:"include"`
 	StripSelectors []string          `toml:"strip_selectors"`
@@ -199,6 +207,18 @@ func (c *Config) WindowFor(fc FeedConf) time.Duration {
 	return c.Settings.DisplayWindow.D()
 }
 
+// MaxItemsFor resolves how many stories a feed may have on a page.
+func (c *Config) MaxItemsFor(fc FeedConf) int {
+	return orDefault(fc.MaxItems, c.Settings.MaxItems)
+}
+
+func orDefault(override *int, def int) int {
+	if override != nil {
+		return *override
+	}
+	return def
+}
+
 // MaxDisplayWindow is the widest window any feed uses — the single Since
 // bound for the item query; per-feed narrowing happens at render.
 func (c *Config) MaxDisplayWindow() time.Duration {
@@ -278,6 +298,7 @@ func (c *Config) ToOutputs() []*Output {
 			ExcerptImage: oc.ExcerptImage,
 			ReadingTime:  oc.ReadingTime,
 			Atom:         ResolveAtom(c.Settings.Atom, oc.Atom, ""),
+			AtomItems:    orDefault(oc.AtomItems, c.Settings.AtomItems),
 			InNav:        true,
 		})
 	}

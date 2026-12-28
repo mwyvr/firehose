@@ -69,6 +69,7 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 	if r.cfg.Settings.Dedupe {
 		items, alsoVia = dedupeItems(items, meta, r.feedOrder(meta))
 	}
+	items = r.limitPerFeed(items, meta)
 
 	pv := pageView{
 		ThemeAttr:   r.themeAttr(),
@@ -195,6 +196,20 @@ func (r *Renderer) inWindow(now time.Time, items []*firehose.Item, meta map[int6
 	kept := items[:0]
 	for _, it := range items {
 		if !it.Published.Before(now.Add(-r.cfg.WindowFor(meta[it.FeedID].conf))) {
+			kept = append(kept, it)
+		}
+	}
+	return kept
+}
+
+// limitPerFeed keeps each feed's newest stories, up to its max_items. It runs
+// after merging, so a story credited to another feed doesn't count.
+func (r *Renderer) limitPerFeed(items []*firehose.Item, meta map[int64]feedMeta) []*firehose.Item {
+	seen := map[int64]int{}
+	kept := items[:0]
+	for _, it := range items {
+		seen[it.FeedID]++
+		if limit := r.cfg.MaxItemsFor(meta[it.FeedID].conf); limit == 0 || seen[it.FeedID] <= limit {
 			kept = append(kept, it)
 		}
 	}

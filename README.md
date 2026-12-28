@@ -39,8 +39,8 @@ Why the name? Think _drinking from a fire hose_.
   expand in place, set overall, per section, or per feed.
 - **Atom feeds**: follow any page, or everything, in a feed reader. Send titles,
   excerpts, or full stories, set overall, per page, or per feed. Off by default.
-- **Filters**: keep or drop stories by keyword or link, and strip unwanted
-  page elements from a feed.
+- **Filters**: keep or drop stories by keyword or link, limit how many a busy feed
+  may show, and strip unwanted page elements from a feed.
 - **Easy on the eyes**: light and dark themes, reading times, highlighted code,
   and a "you were here" marker for what's new since your last visit. Pages work
   without JavaScript.
@@ -111,7 +111,8 @@ atom     = "excerpt"                    # none | title | excerpt | full
 
 Each page then has a feed beside it: `index.xml` for `index.html`. Set `atom` on
 an `[[output]]` or a `[[feed]]` to override it there; `"none"` on a feed leaves
-its stories out.
+its stories out. Each carries its newest 200 stories; change that with
+`atom_items`, overall or per page.
 
 `full` republishes other people's stories whole. On a public site, `excerpt` is
 kinder to their authors. Turning `atom` off does not delete feeds already written.

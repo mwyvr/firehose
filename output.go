@@ -59,6 +59,9 @@ type Output struct {
 	// Atom is resolved from settings already; a feed can still override it.
 	Atom AtomScope
 
+	// AtomItems is the most stories the Atom feed carries; 0 is no limit.
+	AtomItems int
+
 	// InNav controls whether this output appears in the cross-page nav strip.
 	// The firehose.html health page sets this false — generated every run, but
 	// unlinked to the "public" nav. There is no security in this scheme.
