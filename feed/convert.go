@@ -14,12 +14,9 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// convert maps parsed entries to storable items. base is the address the
-// document came from; relative links resolve against it. Entries older than the
-// retention cutoff, without any dedupe identity, or rejected by the feed's
-// keyword filters produce nothing; one bad entry never affects its
-// neighbors. Of entries sharing a GUID, the newest is kept. It also counts the
-// entries skipped, by reason.
+// convert turns a document's entries into items and counts those it skips, by
+// reason. base is the document's address, for relative links. Of entries sharing a
+// GUID, the newest stays.
 func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, now time.Time, strip []cascadia.SelectorGroup) ([]*firehose.Item, map[skip]int) {
 	loc := feedLocation(fd.Timezone)
 	cutoff := now.Add(-f.cfg.Settings.CacheRetention.D())
@@ -57,7 +54,7 @@ const (
 	skipUnusable
 )
 
-// nothingKept says why a document of total entries produced no items.
+// nothingKept says why none of a document's entries was kept.
 func nothingKept(total int, skipped map[skip]int) string {
 	if total == 0 {
 		return "the feed has no entries"
@@ -74,23 +71,16 @@ func nothingKept(total int, skipped map[skip]int) string {
 	return "no entries kept: " + strings.Join(why, ", ")
 }
 
-// itemFromEntry converts one entry, or returns nil and why it is skipped. The content
-// pipeline order:
-//
-//	select body -> sanitize -> typography -> highlight -> filters
-//
-// Sanitize must run first (everything downstream assumes clean, absolutized
-// HTML); typography and highlight both refuse to touch code, which only
-// works on a parsed-and-normalized tree; filters match against the final
-// text a reader would see.
+// itemFromEntry converts one entry, or returns nil and why it is skipped.
+// Filters come last, so they match the text a reader would see.
 func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location, budget *time.Duration) (*firehose.Item, skip) {
 	published, undated := publishedTime(entry, now, loc)
 	if published.Before(cutoff) {
-		return nil, skipOld // would be purged immediately; skip the work
+		return nil, skipOld // it would be purged right away
 	}
 	guid := entryGUID(entry)
 	if guid == "" {
-		return nil, skipUnusable // nothing to dedupe on
+		return nil, skipUnusable // nothing to know it by
 	}
 
 	raw, summaryRaw, fullContent := selectBody(entry)
@@ -110,10 +100,9 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 	}
 
 	return &firehose.Item{
-		FeedID: fd.ID,
-		GUID:   firehose.RewriteHost(guid, fd.RewriteHost),
-		Title:  title,
-		// may be empty: linkless-title rule at render
+		FeedID:      fd.ID,
+		GUID:        firehose.RewriteHost(guid, fd.RewriteHost),
+		Title:       title,
 		URL:         link,
 		Author:      entryAuthor(entry),
 		Published:   published.UTC(),
@@ -140,9 +129,8 @@ func relativeOr(link string, schemes ...string) bool {
 	return !found || strings.Contains(scheme, "/") || slices.Contains(schemes, strings.ToLower(scheme))
 }
 
-// absoluteLink resolves a relative link against base; left alone it would
-// point at the site firehose publishes to. Absolute and
-// unparseable links, and links in local feeds, pass through.
+// absoluteLink resolves a relative link against base, or it would point into
+// firehose's own site. Links in local feeds stay as they are.
 func absoluteLink(link, baseURL string) string {
 	u, err := url.Parse(link)
 	if link == "" || err != nil || u.IsAbs() {
@@ -155,10 +143,8 @@ func absoluteLink(link, baseURL string) string {
 	return base.ResolveReference(u).String()
 }
 
-// selectBody applies the body precedence: content:encoded (full) over
-// description (teaser). When both exist the description is kept separately
-// as the summary — the excerpt engine prefers a feed-provided summary over
-// truncating the full body.
+// selectBody returns the full text if the feed sent it, with the description as
+// its summary; otherwise the description is the body.
 func selectBody(entry *gofeed.Item) (raw, summaryRaw string, fullContent bool) {
 	raw = entry.Content
 	fullContent = !blankHTML(raw) // some feeds send an empty shell
@@ -175,10 +161,8 @@ func blankHTML(fragment string) bool {
 	return strings.TrimSpace(textContent(fragment)) == "" && firstImgSrc(fragment) == ""
 }
 
-// renderVoice runs the one-voice content pipeline over a body and its
-// optional summary: sanitize (strip selectors, absolutize, structural
-// policy), then typography normalization, then declared-language
-// highlighting. Word count is measured on the sanitized body.
+// renderVoice cleans a body and its summary for publishing and counts the body's
+// words. Cleaning comes first: the later steps rely on tidy HTML.
 func (f *Fetcher) renderVoice(raw, summaryRaw, base string, strip []cascadia.SelectorGroup, budget *time.Duration) (clean, summary string, words int) {
 	clean, words = sanitize(raw, base, strip)
 	if summaryRaw != "" {
@@ -196,8 +180,7 @@ func (f *Fetcher) renderVoice(raw, summaryRaw, base string, strip []cascadia.Sel
 	return clean, summary, words
 }
 
-// publishedTime prefers the published stamp, falls back to updated, and
-// finally to the fetch time (an undated item is treated as new).
+// publishedTime is the entry's date, or now if it has none that is usable.
 func publishedTime(entry *gofeed.Item, now time.Time, loc *time.Location) (published time.Time, undated bool) {
 	// A year past 9999 (an offset can push 9999-12-31 there) cannot be read
 	// back from the cache, and one well ahead would head the river until then,
@@ -208,7 +191,7 @@ func publishedTime(entry *gofeed.Item, now time.Time, loc *time.Location) (publi
 	return now, true
 }
 
-// entryGUID derives the dedupe identity: guid, then link, then title.
+// entryGUID is what identifies an entry: its GUID, else its link, else its title.
 func entryGUID(entry *gofeed.Item) string {
 	if entry.GUID != "" {
 		return entry.GUID
@@ -219,9 +202,8 @@ func entryGUID(entry *gofeed.Item) string {
 	return entry.Title
 }
 
-// leadImage finds the item's representative image: first image in the
-// sanitized body, else an image enclosure, else the entry's own image, else the
-// first in the summary. Those outside the body are held to its rule: http, https, or relative.
+// leadImage is the story's image: the first in the body, else an attached one, else
+// the first in the summary.
 func leadImage(entry *gofeed.Item, clean, summary, base string) string {
 	if lead := firstImgSrc(clean); lead != "" {
 		return lead

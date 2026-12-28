@@ -17,13 +17,10 @@ type Config struct {
 	Outputs  []OutputConf `toml:"output"`
 	Feeds    []FeedConf   `toml:"feed"`
 
-	// Location is the resolved display *time.Location, threaded through parsing
-	// (ParseInLocation) and rendering. A TZ slip reorders the river, not just
-	// misdisplays it
+	// Location is the resolved Timezone. Dates are parsed and shown in it.
 	Location *time.Location `toml:"-"`
 
-	// Warnings collects non-fatal problems found while loading (e.g. unknown
-	// keys, likely typos).
+	// Warnings are problems that don't stop a run, such as unknown keys.
 	Warnings []string `toml:"-"`
 }
 
@@ -31,72 +28,68 @@ type Config struct {
 type Settings struct {
 	OutputDir          string       `toml:"output_dir"`
 	CacheDB            string       `toml:"cache_db"`
-	DisplayWindow      Duration     `toml:"display_window"`  // what renders (e.g. 336h)
-	CacheRetention     Duration     `toml:"cache_retention"` // GUID history (longer)
+	DisplayWindow      Duration     `toml:"display_window"`  // how far back stories show
+	CacheRetention     Duration     `toml:"cache_retention"` // how long the cache remembers them
 	Timezone           string       `toml:"timezone"`        // IANA name; resolved into Location
 	Body               BodyScope    `toml:"body"`
 	ExcerptWords       int          `toml:"excerpt_words"`
 	ExcerptImage       ExcerptImage `toml:"excerpt_image"`
 	Typography         bool         `toml:"typography"`
 	ReadingTime        bool         `toml:"reading_time"`
-	Highlight          bool         `toml:"highlight"`       // declared-language-only; never guess
-	Dedupe             bool         `toml:"dedupe"`          // collapse the same story arriving via multiple feeds
-	Theme              string       `toml:"theme"`           // auto | light | dark (page default; toggle overrides)
+	Highlight          bool         `toml:"highlight"`       // only code that declares its language
+	Dedupe             bool         `toml:"dedupe"`          // show a story that several feeds carry once
+	Theme              string       `toml:"theme"`           // auto | light | dark; the reader's toggle wins
 	HighlightTheme     string       `toml:"highlight_theme"` // chroma style, light mode
 	HighlightThemeDark string       `toml:"highlight_theme_dark"`
-	LinksNewTab        bool         `toml:"links_new_tab"` // story links open in a new tab (render-time <base>)
+	LinksNewTab        bool         `toml:"links_new_tab"` // open story links in a new tab
 
 	// MaxItems is the most stories one feed may have on a page; 0 is no limit.
 	MaxItems int `toml:"max_items"`
 
-	// Atom feeds of the river pages. They need BaseURL, the address output_dir
-	// is served at.
+	// Atom is what the pages' Atom feeds carry. They need BaseURL, the address
+	// output_dir is served at.
 	Atom    AtomScope `toml:"atom"`
 	BaseURL string    `toml:"base_url"`
 
 	// AtomItems is the most stories an Atom feed carries; 0 is no limit.
 	AtomItems int `toml:"atom_items"`
 
-	// Integration with the Author's CMS; NoteTemplate, when set, renders a per-item "note" link with {title} and
-	// {url} substituted (query-escaped) No backend: it is just a URL and could be used to support other CMS.
+	// NoteTemplate, when set, gives each story a "note" link: this address with
+	// {title} and {url} filled in. Meant for a CMS's new-post form.
 	NoteTemplate string `toml:"note_template"`
 }
 
-// FetchConfig holds politeness and concurrency controls.
+// FetchConfig holds the settings for fetching politely.
 type FetchConfig struct {
 	Concurrency   int      `toml:"concurrency"`
 	PerHostSerial bool     `toml:"per_host_serial"`
 	Timeout       Duration `toml:"timeout"`
 	UserAgent     string   `toml:"user_agent"`
 
-	// AcceptLanguage is sent on every request when non-empty. Browsers always
-	// send it; its absence is a bot tell for CDN filtering. We are honest
-	// except when we cannot be, but this is a personal use tool after all.
+	// AcceptLanguage is sent with every request unless empty. Some CDNs take its
+	// absence for a bot.
 	AcceptLanguage string `toml:"accept_language"`
 }
 
-// FontConfig holds the content/chrome family split and where the font files
-// come from: a remote stylesheet (default: Google Fonts for the default
-// families) or self-hosted woff2 sources, which take precedence when set.
+// FontConfig names the fonts for content and for the rest of the page, and where
+// they come from: a remote stylesheet, or self-hosted files, which win.
 type FontConfig struct {
 	ContentFamily string `toml:"content_family"`
 	ChromeFamily  string `toml:"chrome_family"`
 
-	// CSSURL is a remote font stylesheet imported by style.css. Defaulted to
-	// Google Fonts for the default families when no self-hosted sources are
-	// configured. If you change the families, change this too (or self-host).
+	// CSSURL is a remote font stylesheet. See Config.FontsCSSURL for the default.
+	// Change it along with the families.
 	CSSURL string `toml:"css_url"`
 
-	// Self-hosted overrides: when set, @font-face rules are emitted and no
-	// remote stylesheet is defaulted.
+	// Self-hosted font files. Setting either turns off the default stylesheet.
 	ContentSrc string `toml:"content_src"`
 	ChromeSrc  string `toml:"chrome_src"`
 
-	// noRemote is set by an explicitly empty css_url.
+	// noRemote records that css_url was set to "".
 	noRemote bool
 }
 
-// OutputConf is a configured section/river.
+// OutputConf is one [[output]]: a page.
 type OutputConf struct {
 	Name         string       `toml:"name"`
 	File         string       `toml:"file"`
@@ -109,10 +102,10 @@ type OutputConf struct {
 	AtomItems    *int         `toml:"atom_items"`
 }
 
-// FeedConf is a configured feed and its per-feed overrides.
+// FeedConf is one [[feed]].
 type FeedConf struct {
 	URL            string            `toml:"url"`
-	Title          string            `toml:"title"` // override garbage self-reported titles
+	Title          string            `toml:"title"` // wins over the feed's own
 	Categories     []string          `toml:"categories"`
 	Body           BodyScope         `toml:"body"`
 	ExcerptImage   ExcerptImage      `toml:"excerpt_image"`
@@ -121,13 +114,13 @@ type FeedConf struct {
 	Exclude        []string          `toml:"exclude"`
 	Include        []string          `toml:"include"`
 	StripSelectors []string          `toml:"strip_selectors"`
-	DisplayWindow  Duration          `toml:"display_window"` // per-feed override; zero inherits settings
-	RewriteHost    map[string]string `toml:"rewrite_host"`   // wrong host -> right host in item links/GUIDs
-	IncludeURL     []string          `toml:"include_url"`    // keep only items whose LINK contains one of these
-	Timezone       string            `toml:"timezone"`       // zone of zoneless dates in this feed (rescue parser)
-	ExcludeURL     []string          `toml:"exclude_url"`    // drop items whose LINK contains any of these
+	DisplayWindow  Duration          `toml:"display_window"` // zero: as in settings
+	RewriteHost    map[string]string `toml:"rewrite_host"`   // wrong host -> right host, in links and GUIDs
+	IncludeURL     []string          `toml:"include_url"`    // keep stories whose link contains one of these
+	Timezone       string            `toml:"timezone"`       // of dates that come without a zone
+	ExcludeURL     []string          `toml:"exclude_url"`    // drop stories whose link contains one of these
 
-	// Per-feed fetch overrides (CDN-hostile endpoints).
+	// For sites that refuse firehose's usual request.
 	UserAgent string            `toml:"user_agent"`
 	Headers   map[string]string `toml:"headers"`
 
@@ -135,8 +128,7 @@ type FeedConf struct {
 	FetchEvery Duration `toml:"fetch_every"`
 }
 
-// Duration is a TOML-decodable time.Duration accepting Go duration strings
-// ("336h", "20s"). Keeps the config surface human-friendly.
+// Duration is a time.Duration written as "336h" or "20s" in the config.
 type Duration time.Duration
 
 // UnmarshalText implements encoding.TextUnmarshaler for TOML decoding.
@@ -152,7 +144,7 @@ func (d *Duration) UnmarshalText(text []byte) error {
 // D returns the value as a time.Duration.
 func (d Duration) D() time.Duration { return time.Duration(d) }
 
-// Default values applied to any field left unset.
+// Defaults for options left unset.
 
 const (
 	defaultConcurrency    = 8
@@ -161,13 +153,11 @@ const (
 	defaultAcceptLanguage = "en"
 	defaultContentFamily  = "Crimson Pro"
 	defaultChromeFamily   = "IBM Plex Sans"
-	// defaultFontsCSSURL serves the two default families above. If the
-	// families change, this URL no longer matches — set css_url or self-host.
+	// defaultFontsCSSURL serves the two default families above.
 	defaultFontsCSSURL = "https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400;1,600&family=IBM+Plex+Sans:wght@400;600&display=swap"
 )
 
-// LoadConfig reads and decodes the TOML config at path, applies defaults,
-// resolves the display Location, and validates.
+// LoadConfig reads the config at path over the defaults and validates it.
 func LoadConfig(path string) (*Config, error) {
 	cfg := DefaultConfig()
 	md, err := toml.DecodeFile(path, cfg)
@@ -200,9 +190,8 @@ func LoadConfig(path string) (*Config, error) {
 	return cfg, nil
 }
 
-// WindowFor resolves a feed's display window: the per-feed override when
-// set, else the global setting. Slow civic feeds get long windows without
-// bloating every section.
+// WindowFor is how far back a feed's stories show: its own display_window, else
+// the one in settings.
 func (c *Config) WindowFor(fc FeedConf) time.Duration {
 	if fc.DisplayWindow.D() > 0 {
 		return fc.DisplayWindow.D()
@@ -222,8 +211,8 @@ func orDefault(override *int, def int) int {
 	return def
 }
 
-// MaxDisplayWindow is the widest window any feed uses — the single Since
-// bound for the item query; per-feed narrowing happens at render.
+// MaxDisplayWindow is the widest window of any feed. One query fetches that much;
+// rendering then narrows it per feed.
 func (c *Config) MaxDisplayWindow() time.Duration {
 	w := c.Settings.DisplayWindow.D()
 	for _, fc := range c.Feeds {
@@ -234,7 +223,7 @@ func (c *Config) MaxDisplayWindow() time.Duration {
 	return w
 }
 
-// FeedConfByURL maps config feed blocks by URL
+// FeedConfByURL maps each configured feed's URL to its settings.
 func (c *Config) FeedConfByURL() map[string]FeedConf {
 	byURL := make(map[string]FeedConf, len(c.Feeds))
 	for _, fc := range c.Feeds {
@@ -243,10 +232,8 @@ func (c *Config) FeedConfByURL() map[string]FeedConf {
 	return byURL
 }
 
-// FontsCSSURL resolves the remote font stylesheet at runtime. Self-hosted
-// sources switch the default one off, including where a config written by
-// `firehose init` spells it out; a different css_url is the operator's choice,
-// and so is an empty one: no remote fonts at all.
+// FontsCSSURL is the remote font stylesheet to use, or "" for none. Self-hosted
+// fonts turn off the default one, even where `firehose init` wrote it out.
 func (c *Config) FontsCSSURL() string {
 	switch {
 	case c.Fonts.CSSURL != "" && c.Fonts.CSSURL != defaultFontsCSSURL:
@@ -257,8 +244,7 @@ func (c *Config) FontsCSSURL() string {
 	return defaultFontsCSSURL
 }
 
-// resolveLocation resolves Settings.Timezone (IANA name) into Location,
-// defaulting to time.Local when unset.
+// resolveLocation sets Location from Timezone, or to local time without one.
 func (c *Config) resolveLocation() error {
 	if c.Settings.Timezone == "" {
 		c.Location = time.Local
@@ -272,7 +258,7 @@ func (c *Config) resolveLocation() error {
 	return nil
 }
 
-// validBodyScopes and validExcerptImages gate config values.
+// What the config accepts.
 var validBodyScopes = map[BodyScope]bool{
 	BodyTitle: true, BodyExcerpt: true, BodyFull: true, BodyExcerptExpand: true,
 }
@@ -285,9 +271,7 @@ var validAtomScopes = map[AtomScope]bool{
 	AtomNone: true, AtomTitle: true, AtomExcerpt: true, AtomFull: true,
 }
 
-// ToOutputs converts config outputs into domain Output values, applying the
-// InNav/Health flags. The synthetic health output (firehose.html) is appended:
-// generated every run, excluded from nav.
+// ToOutputs returns the configured pages, followed by the health page.
 func (c *Config) ToOutputs() []*Output {
 	outs := make([]*Output, 0, len(c.Outputs)+1)
 	for i := range c.Outputs {
@@ -315,7 +299,7 @@ func (c *Config) ToOutputs() []*Output {
 	return outs
 }
 
-// ToFeeds converts config feeds into domain Feed values
+// ToFeeds returns the configured feeds.
 func (c *Config) ToFeeds() []*Feed {
 	feeds := make([]*Feed, 0, len(c.Feeds))
 	for i := range c.Feeds {
@@ -336,8 +320,7 @@ func (c *Config) ToFeeds() []*Feed {
 	return feeds
 }
 
-// ResolveBody applies three-tier resolution: feed wins over output wins over
-// settings. Empty string means "inherit".
+// ResolveBody picks the feed's setting, else the output's, else settings'.
 func ResolveBody(settings, output, feed BodyScope) BodyScope {
 	if feed != "" {
 		return feed
@@ -351,12 +334,12 @@ func ResolveBody(settings, output, feed BodyScope) BodyScope {
 	return BodyFull
 }
 
-// ResolveAtom applies the same three-tier resolution to Atom feeds.
+// ResolveAtom does the same for atom.
 func ResolveAtom(settings, output, feed AtomScope) AtomScope {
 	return cmp.Or(feed, output, settings, AtomNone)
 }
 
-// ResolveExcerptImage applies the same three-tier resolution for the lead-image, if any
+// ResolveExcerptImage does the same for excerpt_image.
 func ResolveExcerptImage(settings, output, feed ExcerptImage) ExcerptImage {
 	if feed != "" {
 		return feed

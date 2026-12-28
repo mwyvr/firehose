@@ -103,6 +103,3 @@ func runGenerate(ctx context.Context, configPath string, force bool, only string
 	}
 	return nil
 }
-
-// runCheck is the preflight validator: config + template dry-run against a
-// synthetic fixture. Touches neither network nor cache. ExecStartPre= fodder.

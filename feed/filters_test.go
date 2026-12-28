@@ -11,10 +11,7 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// TestIncludeFilterSeesDescription pins the wire-service dateline case:
-// when an item carries BOTH content:encoded and a description, the
-// regional dateline lives in the description — a field the filter
-// haystack previously excluded. include keywords must match it.
+// A wire story's place name is often only in its description.
 func TestIncludeFilterSeesDescription(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `<?xml version="1.0"?>
@@ -61,7 +58,7 @@ func TestIncludeFilterSeesDescription(t *testing.T) {
 	}
 }
 
-// TestURLFilters; note: linkless items cannot satisfy a URL keep-filter.
+// A story without a link can't match include_url.
 func TestURLFilters(t *testing.T) {
 	fd := &firehose.Feed{IncludeURL: []string{"/west/"}}
 	if skipByFilters(fd, "", "", "", "https://w.example/parent_region/west/story-1.html") {
@@ -85,9 +82,7 @@ func TestURLFilters(t *testing.T) {
 	}
 }
 
-// TestURLFiltersThroughPipeline runs the regional-wire scenario through
-// real Run: a mixed subcategory feed keeps only items whose link path
-// carries the sub-region, and the rule travels the config overlay.
+// The same through a whole run.
 func TestURLFiltersThroughPipeline(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `<?xml version="1.0"?><rss version="2.0"><channel><title>Wire</title>
@@ -115,11 +110,8 @@ func TestURLFiltersThroughPipeline(t *testing.T) {
 	}
 }
 
-// TestIncludeFamiliesComposeAsOR pins the multi-section publisher case:
-// a story's URL carries only its PRIMARY section, so a regional story
-// filed under a topic vertical matches by text while a text-pattern-free
-// story matches by path — either evidence keeps the item; neither drops
-// it; excludes still veto regardless.
+// A story's link names only its main section, so matching either the text or the
+// link is enough. Excludes still win.
 func TestIncludeFamiliesComposeAsOR(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `<?xml version="1.0"?><rss version="2.0"><channel><title>Wire</title>
@@ -174,14 +166,12 @@ func TestIncludeFamiliesComposeAsOR(t *testing.T) {
 	}
 }
 
-// TestFeedTimezoneThroughPipeline: a zoneless rescued date is interpreted
-// in the feed's configured timezone and stored as the equivalent UTC.
 func TestFeedTimezoneThroughPipeline(t *testing.T) {
 	edm, err := time.LoadLocation("America/Edmonton")
 	if err != nil {
 		t.Skipf("no tzdata: %v", err)
 	}
-	// One instant drives both the zoneless fixture stamp and the expectation.
+	// One time for both the fixture and the expected result.
 	local := time.Now().In(edm).Add(-2 * time.Hour).Truncate(time.Second)
 	stamp := local.Format("Mon, 2 January 2006 15:04:05")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

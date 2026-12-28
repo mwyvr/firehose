@@ -117,12 +117,12 @@ func TestRenderAllSemanticOutput(t *testing.T) {
 	if strings.Contains(index, "eleven") || strings.Contains(index, "twelve") {
 		t.Error("excerpt not truncated at word budget")
 	}
-	// ALL river uses excerpt: no expand details here.
+	// This page shows excerpts, with nothing to expand.
 	if strings.Contains(index, "<details") {
 		t.Error("ALL river must not carry expand details (body=excerpt)")
 	}
 
-	// Section page uses excerpt+expand: full body present, collapsed.
+	// This one shows excerpts that expand.
 	tech := readFile(t, filepath.Join(cfg.Settings.OutputDir, "tech.html"))
 	if !strings.Contains(tech, "<details class=\"feeditem__more\">") {
 		t.Error("tech.html missing details expand")
@@ -130,22 +130,20 @@ func TestRenderAllSemanticOutput(t *testing.T) {
 	if !strings.Contains(tech, "twelve") {
 		t.Error("expanded full body missing from tech.html")
 	}
-	// Section page omits the section label (redundant there).
+	// Every story here is from the one section, so it isn't named.
 	if strings.Contains(tech, "feeditem__section") {
 		t.Error("section label must not appear on a section page")
 	}
 
-	// Assets written.
 	for _, f := range []string{"style.css", "river.js", "firehose.html"} {
 		if _, err := os.Stat(filepath.Join(cfg.Settings.OutputDir, f)); err != nil {
 			t.Errorf("missing output %s: %v", f, err)
 		}
 	}
-	// Health page is not linked from the nav.
+	// The menu leaves out the health page.
 	if strings.Contains(index, "firehose.html") {
 		t.Error("health page leaked into the nav")
 	}
-	// Health page: categories reminder + honest backoff column name.
 	health := readFile(t, filepath.Join(cfg.Settings.OutputDir, "firehose.html"))
 	if !strings.Contains(health, `<span class="health__cats">tech</span>`) {
 		t.Error("health page missing feed categories reminder")
@@ -153,11 +151,11 @@ func TestRenderAllSemanticOutput(t *testing.T) {
 	if !strings.Contains(health, "next fetch") || strings.Contains(health, "next attempt") {
 		t.Error("backoff column not renamed honestly")
 	}
-	// Footer names the build.
+	// The footer shows the version.
 	if !strings.Contains(index, `firehose</a> · dev`) {
 		t.Error("footer missing version")
 	}
-	// Icon assets answer the requests browsers make unconditionally.
+	// Browsers ask for these icons, linked or not.
 	for _, f := range []string{"favicon.svg", "favicon.ico", "apple-touch-icon.png", "apple-touch-icon-precomposed.png"} {
 		if _, err := os.Stat(filepath.Join(cfg.Settings.OutputDir, f)); err != nil {
 			t.Errorf("icon asset missing: %s", f)
@@ -166,11 +164,11 @@ func TestRenderAllSemanticOutput(t *testing.T) {
 	if !strings.Contains(index, `<link rel="icon" href="favicon.svg" type="image/svg+xml">`) {
 		t.Error("svg favicon link missing from head")
 	}
-	// Operational timestamps are <time datetime> so the client humanizer works.
+	// river.js needs the times marked up.
 	if !strings.Contains(health, `<time datetime="`) {
 		t.Error("health timestamps missing time elements")
 	}
-	// One-directional: health links to the rivers (rivers never link back).
+	// The health page links to the others, though they don't link to it.
 	if !strings.Contains(health, `href="index.html"`) || !strings.Contains(health, `href="tech.html"`) {
 		t.Error("health page missing nav links to the rivers")
 	}
@@ -285,7 +283,7 @@ func readFile(t *testing.T, path string) string {
 }
 
 func TestStylesheetFontModes(t *testing.T) {
-	// Remote default: @import with the URL intact (ampersands unmangled).
+	// Remote: the address arrives unmangled.
 	cfg := testConfig(t)
 	cfg.Fonts = firehose.FontConfig{
 		ContentFamily: "Crimson Pro", ChromeFamily: "IBM Plex Sans",
@@ -303,7 +301,7 @@ func TestStylesheetFontModes(t *testing.T) {
 		t.Error("font URL HTML-escaped; css must render via text/template")
 	}
 
-	// Self-hosted: @font-face, no import.
+	// Self-hosted: nothing remote.
 	cfg2 := testConfig(t)
 	cfg2.Fonts = firehose.FontConfig{
 		ContentFamily: "Crimson Pro", ChromeFamily: "IBM Plex Sans",
@@ -349,10 +347,7 @@ func TestChromaCSSAndThemeValidation(t *testing.T) {
 	}
 }
 
-// TestExcerptPreservesInterNodeWhitespace is the regression test for the
-// "Route 25takes" fusion: the space separating an inline element from the
-// following text lives at the start of the adjacent text node, and the old
-// Fields+Join truncation ate it.
+// "Route 25 takes" once came out as "Route 25takes".
 func TestExcerptPreservesInterNodeWhitespace(t *testing.T) {
 	it := &firehose.Item{
 		BodyHTML: `<p>Many apps make it easy to track cards. <a href="https://x.example/">Route 25</a> takes that a step further by bringing a social experience to all of it</p>`,
@@ -365,7 +360,7 @@ func TestExcerptPreservesInterNodeWhitespace(t *testing.T) {
 		t.Errorf("expected a truncated excerpt with ellipsis:\n%s", out)
 	}
 
-	// Cut landing mid-node after a bold element: leading space survives too.
+	// The same when the cut comes after a bold word.
 	it2 := &firehose.Item{BodyHTML: `<p>alpha <b>beta</b> gamma delta epsilon zeta</p>`}
 	out2 := excerpt(it2, 3, firehose.ExcerptImageNone)
 	if !strings.Contains(out2, "beta</b> gamma…") {
@@ -373,9 +368,7 @@ func TestExcerptPreservesInterNodeWhitespace(t *testing.T) {
 	}
 }
 
-// TestAnchorsStableAcrossCacheRebuilds: read markers store anchors in
-// localStorage; anchors must derive from item identity, not from kid.IDs
-// that a disposable-cache rebuild regenerates.
+// Browsers remember anchors, so they must survive a rebuilt cache.
 func TestAnchorsStableAcrossCacheRebuilds(t *testing.T) {
 	a := &firehose.Item{ID: kid.New(), GUID: "guid-x", URL: "https://x.example/p"}
 	b := &firehose.Item{ID: kid.New(), GUID: "guid-x", URL: "https://x.example/p"}
@@ -390,10 +383,8 @@ func TestAnchorsStableAcrossCacheRebuilds(t *testing.T) {
 	}
 }
 
-// TestAtomicWriteWorldReadable pins the 0644 chmod inside atomicWrite. The
-// output is public web content served by a DIFFERENT user (mox, caddy,
-// nginx); os.CreateTemp creates 0600, and losing the explicit chmod in a
-// refactor would 403 an entire deployment.
+// The web server runs as another user. os.CreateTemp makes files private, so
+// forgetting to change that would take the whole site down.
 func TestAtomicWriteWorldReadable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sub", "page.html")
 	if err := atomicWrite(path, []byte("<html></html>")); err != nil {
@@ -462,8 +453,7 @@ func TestThemeForcedInMarkupAndCSS(t *testing.T) {
 	}
 }
 
-// TestAnchorFeedScoped pins the duplicate-id fix: the same story (same GUID
-// and URL) arriving via two different feeds must yield distinct DOM ids.
+// One story from two feeds must not give a page two equal ids.
 func TestAnchorFeedScoped(t *testing.T) {
 	it := &firehose.Item{GUID: "https://x.example/story", URL: "https://x.example/story"}
 	a := anchorID("https://feedA.example/rss", it)
@@ -473,15 +463,13 @@ func TestAnchorFeedScoped(t *testing.T) {
 	}
 }
 
-// TestPerFeedWindowRendersSlowFeed pins the EMCR case: an item outside the
-// global window but inside its feed's own window renders; the health page
-// shows it in the items column.
+// A slow feed's own window can be longer than everyone else's.
 func TestPerFeedWindowRendersSlowFeed(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Settings.Dedupe = true
 	cfg.Feeds[0].DisplayWindow = firehose.Duration(60 * 24 * time.Hour)
 	old := fixedItem("EMCR Release", true)
-	// renderer "now" is 2026-07-11 12:00 UTC; 20 days back: outside 14d, inside 60d
+	// 20 days ago: outside 14 days, inside 60
 	old.Published = time.Date(2026, 6, 21, 12, 0, 0, 0, time.UTC)
 	r := newRenderer(t, cfg, []*firehose.Item{old})
 	if err := r.RenderAll(context.Background()); err != nil {
@@ -493,8 +481,6 @@ func TestPerFeedWindowRendersSlowFeed(t *testing.T) {
 	}
 }
 
-// TestDedupeAlsoViaInMarkup pins the rendered attribution: two feeds, one
-// story, one article element, "also via" naming the echo.
 func TestDedupeAlsoViaInMarkup(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Settings.Dedupe = true
@@ -520,7 +506,7 @@ func TestDedupeAlsoViaInMarkup(t *testing.T) {
 	}
 }
 
-// newTwoFeedRenderer: the single-feed fixture plus an Echo Feed (ID 2).
+// newTwoFeedRenderer adds a second feed, Echo Feed, with ID 2.
 func newTwoFeedRenderer(t *testing.T, cfg *firehose.Config, items []*firehose.Item) *Renderer {
 	t.Helper()
 	is := &mock.ItemService{
@@ -544,12 +530,7 @@ func newTwoFeedRenderer(t *testing.T, cfg *firehose.Config, items []*firehose.It
 	return r
 }
 
-// TestLinksNewTab pins the render-time <base target="_blank"> option: off
-// by default (standard web behavior), and when enabled the base tag
-// appears in the head while site navigation is pinned target="_self" so
-// section switching never spawns tabs. Stored body HTML is untouched —
-// the whole mechanism is render-time, so toggling takes effect on the
-// next generate with no cache implications.
+// Stories open in a new tab, but the menu doesn't.
 func TestLinksNewTab(t *testing.T) {
 	cfg := testConfig(t)
 	it := fixedItem("Hello World", true)

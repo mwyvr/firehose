@@ -8,7 +8,7 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// fetchLocal handles file:// feeds
+// fetchLocal reads a local feed.
 func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 	res.feed = fd
 	fail := func(err error) result {
@@ -25,7 +25,7 @@ func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 	now := f.Now()
 	mtime := fi.ModTime().UTC().Format(time.RFC3339Nano)
 	if fd.LastModified != "" && fd.LastModified == mtime && fd.SettingsKey == f.settingsKey(fd) {
-		res.upd = unchanged(fd, now) // unchanged: the local 304
+		res.upd = unchanged(fd, now) // unchanged, like a 304
 		return res
 	}
 

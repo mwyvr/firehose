@@ -1,14 +1,9 @@
-// Command firehose fetches subscribed feeds and writes static river-of-news
-// HTML. It runs from a systemd timer (or cron), writes, and exits — no daemon.
-//
-// main contains no logic: it constructs and connects, then runs the pipeline:
-//
-//	load config -> open cache -> sync feeds -> fetch (fan-out, single-writer
-//	collector) -> render outputs + health (atomic writes) -> purge expired
+// Command firehose fetches feeds and writes them as static pages. It runs from a
+// timer or cron and exits when done.
 package main
 
 import (
-	_ "time/tzdata" // static binaries resolve IANA names without host tzdata
+	_ "time/tzdata" // time zones, for hosts without tzdata
 
 	"context"
 	"errors"
@@ -27,8 +22,7 @@ func main() {
 	}
 }
 
-// run dispatches subcommands. Wiring only — the work lives in the feed/,
-// sqlite/, and render/ packages behind the root interfaces.
+// run picks the subcommand.
 func run(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("firehose", flag.ContinueOnError)
 	configPath := fs.String("config", "/etc/firehose/config.toml", "path to TOML config")
@@ -56,7 +50,7 @@ flags:
 	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return nil // usage already printed; -h is not an error
+			return nil // -h is not an error
 		}
 		return err
 	}
@@ -90,8 +84,7 @@ flags:
 	return runGenerate(ctx, *configPath, *force, "")
 }
 
-// loadAndReport loads config and prints warnings to stderr (the root package
-// does no I/O; printing is cmd's job).
+// loadAndReport loads the config and prints its warnings.
 func loadAndReport(configPath string) (*firehose.Config, error) {
 	cfg, err := firehose.LoadConfig(configPath)
 	if err != nil {
@@ -103,10 +96,8 @@ func loadAndReport(configPath string) (*firehose.Config, error) {
 	return cfg, nil
 }
 
-// runGenerate is the default path: fetch, cache, render, write.
+// runGenerate is the default command: fetch, store, render, then purge old items.
 //
-// A top-level recover converts a panic in any shared phase into a failure
-// banner on firehose.html (via the dependency-free fallback writer) plus a
-// nonzero exit for systemd. Per-feed panics never reach here — the fetcher
-// isolates those. recover() does not cover OOM kills or SIGKILL; atomic
-// writes and systemd's own failure tracking cover the rest.
+// If it panics, it writes a failure notice to firehose.html and exits with an
+// error. A panic over a single feed doesn't get this far; the fetcher records it
+// and carries on.

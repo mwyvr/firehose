@@ -5,60 +5,49 @@ import (
 	"time"
 )
 
-// Feed is a subscribed source. Fetch-state fields (ETag, LastModified,
-// FailCount, backoff) live here because the cache tracks per-feed health and
-// conditional-GET validators.
-//
-// ID is a private cache-internal join key and must never travel outside the
-// database or a single run: identity that travels is the URL. (This
-// invariant is what makes rowid reuse safe; see the schema.)
+// Feed is a subscribed source and the state of fetching it.
 type Feed struct {
-	ID  int64  // cache primary key
-	URL string // identity: the URL as configured, never rewritten
+	ID  int64  // cache key only; the URL is the feed's identity
+	URL string // as configured, never rewritten
 
-	// CanonicalURL is where a permanent (301/308) redirect led; empty when
-	// there is none. Fetches go there; sync and config joins use URL.
+	// CanonicalURL is where a permanent redirect led, or "". Fetches go there;
+	// everything else goes by URL.
 	CanonicalURL string
 
-	// Title is the feed's self-reported title. A config Title override wins
-	// when the feed's own title is garbage ("Untitled Feed", a bare domain).
+	// Title is the configured title, else the feed's own.
 	Title string
 
-	// Categories tag the feed into sections. A feed may belong to several; an
-	// item inherits its feed's categories. Empty means it appears only in the
-	// ALL river.
+	// Categories are the sections the feed's items appear in. Without any, they are
+	// only on the ALL river.
 	Categories []string
 
-	// Config-derived per-feed overrides. Nil/zero means "inherit from output
-	// then settings" per the three-tier resolution.
-	Body           string            // "", title, excerpt, full, excerpt+expand
-	ExcerptImage   string            // "", lead, none
-	Exclude        []string          // simple keyword filters (config, not hook)
-	RewriteHost    map[string]string // wrong host -> right host (config-only, overlaid per run)
-	IncludeURL     []string          // URL-scoped keep filter (config-only, overlaid per run)
-	Timezone       string            // zone for zoneless rescued dates (config-only, overlaid per run)
-	ExcludeURL     []string          // URL-scoped drop filter (config-only, overlaid per run)
-	Include        []string          // simple keyword filters (config, not hook)
-	StripSelectors []string          // per-feed cruft removal, applied post-parse
+	// From the config. Those marked "config" are not stored in the cache, so each run
+	// adds them again.
+	Body           string            // unused
+	ExcerptImage   string            // unused
+	Exclude        []string          // config
+	RewriteHost    map[string]string // config: wrong host -> right host
+	IncludeURL     []string          // config
+	Timezone       string            // config: of dates that come without a zone
+	ExcludeURL     []string          // config
+	Include        []string          // config
+	StripSelectors []string          // config
 
-	// Per-feed fetch overrides for CDN-hostile endpoints. UserAgent replaces
-	// the global one; Headers are set verbatim on the request. Identifying
-	// honestly is the default; impersonation is the operator's per-feed call.
+	// Config, for sites that refuse the usual request.
 	UserAgent string
 	Headers   map[string]string
 
-	FetchEvery time.Duration // least time between fetches (config-only, overlaid per run)
+	FetchEvery time.Duration // config: least time between fetches
 
 	// SettingsKey identifies the settings the stored items were produced with.
 	// When it no longer matches, the feed is fetched in full (see feed package).
 	SettingsKey string
 
-	// Conditional-GET validators, persisted between runs.
+	// Sent back to the site, which then answers 304 if nothing changed.
 	ETag         string
 	LastModified string
 
-	// Health / backoff state. LastStatus is an application error code
-	// (ENOTFOUND, EPARSE, ETIMEOUT, ...) reported in firehose.html.
+	// How the last fetches went. LastStatus is one of the error codes, or "".
 	FailCount    int
 	LastStatus   string
 	LastError    string    // why the last fetch failed or, if it did not, brought nothing
@@ -70,24 +59,22 @@ type Feed struct {
 	AskedInterval time.Duration
 }
 
-// FeedFilter narrows FindFeeds. Zero-value fields are ignored.
+// FeedFilter narrows FindFeeds. Zero values don't filter.
 type FeedFilter struct {
 	ID       *int64
 	URL      *string
 	Category *string
 
-	// DueOnly, when true, returns only feeds whose NextEarliest has passed
-	// (i.e. not currently in backoff).
+	// DueOnly leaves out feeds whose NextEarliest is still to come.
 	DueOnly bool
 
 	Offset int
 	Limit  int
 }
 
-// FeedUpdate carries mutable fetch/health state written back after a fetch.
-// Pointer fields left nil are unchanged.
+// FeedUpdate holds what a fetch changes. Nil fields stay as they are.
 type FeedUpdate struct {
-	CanonicalURL *string // redirect target to remember; "" forgets it
+	CanonicalURL *string // "" forgets it
 	SettingsKey  *string
 	Title        *string
 	ETag         *string
@@ -102,19 +89,18 @@ type FeedUpdate struct {
 	AskedInterval *time.Duration
 }
 
-// FeedService is the cache's feed store. Implemented by the sqlite and mock packages
+// FeedService stores feeds. The sqlite and mock packages implement it.
 type FeedService interface {
-	// FindFeeds returns feeds matching filter, and the total count.
+	// FindFeeds returns the feeds matching filter, and how many match in all.
 	FindFeeds(ctx context.Context, filter FeedFilter) ([]*Feed, int, error)
 
 	// FindFeedByURL returns the feed with the given URL, or an ENOTFOUND error.
 	FindFeedByURL(ctx context.Context, url string) (*Feed, error)
 
-	// SyncFeeds reconciles the configured feed set into the cache: inserts new
-	// feeds, updates categories/config on existing ones, and removes feeds no
-	// longer in config (cascading their items).
+	// SyncFeeds makes the stored feeds match the configured ones. Feeds no longer
+	// configured go, along with their items.
 	SyncFeeds(ctx context.Context, feeds []*Feed) error
 
-	// UpdateFeed applies fetch/health state to a feed.
+	// UpdateFeed records the outcome of a fetch.
 	UpdateFeed(ctx context.Context, id int64, upd FeedUpdate) (*Feed, error)
 }

@@ -6,11 +6,8 @@ import (
 	"strings"
 )
 
-// Per-feed host rewriting for feeds that emit another site's hostname in
-// item links and GUIDs. A key matches itself and its subdomains; matching
-// is case-insensitive; only the host component is replaced. When several
-// keys match, the longest (most specific) wins. Strings that don't parse as
-// URLs with a host are returned unchanged.
+// Some feeds link to another site's host. rewrite_host corrects it. A key covers
+// its subdomains, and the longest matching key wins.
 
 // Credentials in an address that is not a valid URL. A mistyped password can
 // hold any character, so an unparseable address is cut to its last "@".
@@ -37,8 +34,8 @@ func PublicURL(raw string) string {
 	return raw
 }
 
-// RewriteHost applies host-rewrite rules to a URL string. Unmatched or
-// unparseable input is returned as-is.
+// RewriteHost corrects the host of raw by rules. Text that isn't an address with a
+// host is returned unchanged.
 func RewriteHost(raw string, rules map[string]string) string {
 	if len(rules) == 0 || raw == "" {
 		return raw

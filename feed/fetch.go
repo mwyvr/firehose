@@ -15,12 +15,8 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// fetchOne fetches a single feed and classifies the outcome. It reads in the
-// order the design describes the fetch: isolate (panic -> EPANIC), serialize
-// per host, build a polite request, follow redirects while tracking
-// permanence, dispatch on status, parse, convert, persist validators.
-// Every early return carries a classified FeedUpdate; per-feed failure never
-// escapes to the run.
+// fetchOne fetches one feed. Whatever happens, a panic included, comes back as a
+// result.
 func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) {
 	res.feed = fd
 	defer func() {
@@ -59,8 +55,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 
 	switch {
 	case resp.StatusCode == http.StatusNotModified:
-		// Unchanged: a successful contact. Reset failure state, stamp the
-		// fetch; LastSuccess (last fetch that produced items) is untouched.
+		// Nothing new. LastSuccess stays: it is the last fetch that brought items.
 		res.upd = unchanged(fd, now)
 		persistRedirect(&res.upd, fd, redirect.allPermanent, redirect.finalURL)
 		return res
@@ -89,7 +84,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 		return fail(firehose.Errorf(firehose.EINVALID, "strip_selectors: %v", err))
 	}
 
-	base := redirect.finalURL // where the document actually came from
+	base := redirect.finalURL // where the document came from, after redirects
 	if base == "" {
 		base = fetchURL(fd)
 	}
@@ -150,17 +145,17 @@ func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time
 	}
 }
 
-// retryConfiguredAfter is how many consecutive failures of a remembered
-// redirect target it takes before the configured URL gets every other turn.
+// retryConfiguredAfter is how many failures in a row at a redirect's target it
+// takes before every other attempt goes to the configured URL.
 const retryConfiguredAfter = 3
 
-// tryConfigured reports whether this attempt bypasses the remembered target.
+// tryConfigured reports whether this attempt goes to the configured URL instead of
+// the remembered target.
 func tryConfigured(fd *firehose.Feed) bool {
 	return fd.CanonicalURL != "" && fd.FailCount >= retryConfiguredAfter && fd.FailCount%2 == 1
 }
 
-// fetchURL is the address to request: the remembered redirect target when
-// there is one and it is not failing, else the configured URL.
+// fetchURL is the address to fetch.
 func fetchURL(fd *firehose.Feed) string {
 	if fd.CanonicalURL != "" && !tryConfigured(fd) {
 		return fd.CanonicalURL
@@ -168,9 +163,8 @@ func fetchURL(fd *firehose.Feed) string {
 	return fd.URL
 }
 
-// lockHost serializes fetches per host when configured (politeness: never
-// two concurrent requests to one origin). It returns the unlock func; a
-// no-op when serialization is off or the URL is unparseable.
+// lockHost makes fetches from one host take turns, if per_host_serial is on. Call
+// what it returns to let the next one go.
 func (f *Fetcher) lockHost(rawURL string) func() {
 	if !f.cfg.Fetch.PerHostSerial {
 		return func() {}
@@ -200,9 +194,7 @@ func sameSite(configured string, to *url.URL) bool {
 	return a == b || strings.HasSuffix(b, "."+a)
 }
 
-// buildFeedRequest assembles the polite GET shared by fetches and probes:
-// global or per-feed User-Agent, Accept, Accept-Language, per-feed header
-// overrides.
+// buildFeedRequest builds the request that fetches and `firehose test` share.
 func buildFeedRequest(ctx context.Context, fetch firehose.FetchConfig, fd *firehose.Feed) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fetchURL(fd), nil)
 	if err != nil {
@@ -229,8 +221,8 @@ func buildFeedRequest(ctx context.Context, fetch firehose.FetchConfig, fd *fireh
 	return req, nil
 }
 
-// buildRequest adds the cache validators to the shared request, unless the
-// stored items were produced with other settings and a 304 would be no use.
+// buildRequest makes the request conditional, unless the stored items came from
+// other settings and a 304 would be no use.
 func (f *Fetcher) buildRequest(ctx context.Context, fd *firehose.Feed) (*http.Request, error) {
 	req, err := buildFeedRequest(ctx, f.cfg.Fetch, fd)
 	if err != nil {
@@ -249,23 +241,21 @@ func (f *Fetcher) buildRequest(ctx context.Context, fd *firehose.Feed) (*http.Re
 	return req, nil
 }
 
-// redirectHop is one followed redirect.
+// redirectHop is one redirect.
 type redirectHop struct {
 	Status int
 	To     string
 }
 
-// redirectTrace records what following redirects learned: hops in order,
-// the final URL, and whether every hop was permanent (301/308) — only an
-// end-to-end permanent chain justifies persisting the new URL.
+// redirectTrace records the redirects followed. Only when every one was permanent
+// is the final address worth remembering.
 type redirectTrace struct {
 	allPermanent bool
 	finalURL     string
 	hops         []redirectHop
 }
 
-// doFollow performs the request with a copy of base whose redirect hook
-// fills the trace.
+// doFollow sends the request and records its redirects in trace.
 func doFollow(base *http.Client, req *http.Request) (*http.Response, redirectTrace, error) {
 	trace := redirectTrace{allPermanent: true}
 	client := *base
@@ -287,15 +277,15 @@ func doFollow(base *http.Client, req *http.Request) (*http.Response, redirectTra
 	return resp, trace, err
 }
 
-// drainClose drains a little of the body before closing so the connection
-// can be reused, then closes it.
+// drainClose reads a little of what is left, so the connection can be reused, and
+// closes the body.
 func drainClose(resp *http.Response) {
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	_ = resp.Body.Close()
 }
 
-// persistValidators stores the response's conditional-GET validators
-// (including empty values: a feed that stops sending an ETag clears it).
+// persistValidators stores the ETag and Last-Modified of a response, or clears them
+// if it has none.
 func persistValidators(upd *firehose.FeedUpdate, resp *http.Response) {
 	etag := resp.Header.Get("ETag")
 	lastMod := resp.Header.Get("Last-Modified")
@@ -313,14 +303,12 @@ func persistSelfTitle(upd *firehose.FeedUpdate, fd *firehose.Feed, parsed *gofee
 	}
 }
 
-// success builds the update for a successful contact: failures reset,
-// fetch stamped, backoff cleared. producedItems gates LastSuccess: only
-// fetches that yielded storable items stamp it (a 304 or a fully gated
-// parse does not).
+// success is the update after a fetch that worked. LastSuccess changes only if it
+// brought items.
 func success(now time.Time, producedItems bool) firehose.FeedUpdate {
 	zero := 0
 	empty := ""
-	var noBackoff time.Time // zero => stored NULL => always due
+	var noBackoff time.Time // zero: due at the next run
 	upd := firehose.FeedUpdate{
 		FailCount:    &zero,
 		LastStatus:   &empty,
@@ -346,9 +334,7 @@ func unchanged(fd *firehose.Feed, now time.Time) firehose.FeedUpdate {
 // maxReason bounds the reason kept for the health page, in characters.
 const maxReason = 200
 
-// failure builds the feed update for a failed fetch/parse: increment the
-// consecutive-failure count and gate the next attempt with exponential
-// backoff (1h, 2h, 4h, ... capped at maxBackoff).
+// failure is the update after a fetch that failed, with a longer wait each time.
 func (f *Fetcher) failure(fd *firehose.Feed, err error) firehose.FeedUpdate {
 	code, reason := describe(err)
 	if r := []rune(reason); len(r) > maxReason {
@@ -366,8 +352,7 @@ func (f *Fetcher) failure(fd *firehose.Feed, err error) firehose.FeedUpdate {
 	}
 }
 
-// persistRedirect remembers the final URL when every redirect hop was
-// permanent. The configured URL itself is never changed.
+// persistRedirect remembers where the redirects led, if all were permanent.
 func persistRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed, allPermanent bool, finalURL string) {
 	if tryConfigured(fd) {
 		// The configured URL answered where the target had not.
@@ -383,9 +368,8 @@ func persistRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed, allPermanent b
 	}
 }
 
-// forgetRedirect drops a remembered target that has gone away, so the next
-// attempt starts again from the configured URL. The validators belonged to
-// the target and go with it.
+// forgetRedirect drops a remembered target that has gone, and the validators that
+// came from it. The next attempt goes to the configured URL.
 func forgetRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed) {
 	if fd.CanonicalURL == "" || tryConfigured(fd) {
 		return // a failing configured URL says nothing about the target
@@ -396,7 +380,7 @@ func forgetRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed) {
 	upd.LastModified = &none
 }
 
-// backoff computes the exponential delay for the nth consecutive failure.
+// backoff is the wait after n failures in a row.
 func backoff(fails int) time.Duration {
 	if fails < 1 {
 		fails = 1

@@ -14,9 +14,7 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// TestParseLooseDateGovstack pins the rescue against pubDate strings taken
-// verbatim from a live Govstack feed, all of which gofeed returns nil for: full
-// month name, no timezone.
+// Dates taken from a live Govstack feed, none of which gofeed reads.
 func TestParseLooseDateGovstack(t *testing.T) {
 	cases := []struct {
 		raw  string
@@ -46,8 +44,7 @@ func TestParseLooseDateGovstack(t *testing.T) {
 	}
 }
 
-// TestGovstackFeedEndToEnd runs a govstack-shaped feed through the real Run
-// pipeline: rescued dates land on the items (config timezone)
+// The same dates through a whole run.
 func TestGovstackFeedEndToEnd(t *testing.T) {
 	fresh := looseAgo(2 * time.Hour)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -81,9 +78,6 @@ func TestGovstackFeedEndToEnd(t *testing.T) {
 	}
 }
 
-// TestResolvePublishedTiers pins the single resolution chain's verdicts:
-// standard dates report DateFromFeed, Govstack dates DateRescued, garbage
-// and dateless entries DateNone.
 func TestResolvePublishedTiers(t *testing.T) {
 	cases := []struct {
 		name string
@@ -108,9 +102,7 @@ func TestResolvePublishedTiers(t *testing.T) {
 	}
 }
 
-// TestProbeDateStats pins the feed-wide visibility: a mixed feed reports
-// how many items resolved per tier, so a date-blind feed announces itself
-// at onboarding.
+// firehose test counts how each entry's date was found.
 func TestProbeDateStats(t *testing.T) {
 	body := `<rss version="2.0"><channel><title>T</title>
 <item><title>A</title><link>https://x.example/a</link><pubDate>Mon, 13 Jul 2026 09:00:00 -0700</pubDate></item>
@@ -131,9 +123,7 @@ func TestProbeDateStats(t *testing.T) {
 	}
 }
 
-// TestParseLooseDateInLocation pins timezone-aware rescue: the same
-// zoneless string lands differently by zone, and DST is honored (a July
-// date in a DST zone differs from a January one).
+// The same text is a different time in another zone, or in summer.
 func TestParseLooseDateInLocation(t *testing.T) {
 	edm, err := time.LoadLocation("America/Edmonton")
 	if err != nil {

@@ -15,21 +15,17 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// policy is the structural-only sanitization policy: the tool that strips
-// hostile markup is the same tool that enforces firehose's one visual voice.
-// Publisher styling (style attrs, classes, fonts, tracking pixels) does not
-// survive; structure does.
+// policy is what published HTML may contain: structure, but none of the publisher's
+// styling, scripts, or tracking.
 var policy = buildPolicy()
 
-// languageClass preserves declared-language classes on code elements so the
-// highlight pass can act on them (declared-language-only; never guess).
+// languageClass matches the class that declares a code block's language.
 var languageClass = regexp.MustCompile(`^(language|lang)-[a-zA-Z0-9#+.-]+$`)
 
 func buildPolicy() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 
-	// Structure only: paragraphs, quotes, code, lists, emphasis, figures,
-	// minor headings (item titles are h2; content headings nest below).
+	// Headings start at h3: the page itself uses h1 and h2.
 	p.AllowElements(
 		"p", "br", "hr", "blockquote",
 		"pre", "code",
@@ -50,9 +46,7 @@ func buildPolicy() *bluemonday.Policy {
 	return p
 }
 
-// compileStrip compiles per-feed strip_selectors. An invalid selector is a
-// config error (EINVALID at the feed level; also caught by `firehose check`
-// via CheckConfig).
+// compileStrip compiles strip_selectors.
 func compileStrip(selectors []string) ([]cascadia.SelectorGroup, error) {
 	if len(selectors) == 0 {
 		return nil, nil
@@ -68,20 +62,10 @@ func compileStrip(selectors []string) ([]cascadia.SelectorGroup, error) {
 	return groups, nil
 }
 
-// sanitize converts raw feed HTML into firehose's one clean voice and reports
-// the word count of the result. One parse, then in order:
-//
-//  1. strip — remove per-feed cruft nodes (strip_selectors), pre-sanitize.
-//  2. blocks — turn elements the policy drops, but which separate text, into
-//     ones it keeps.
-//  3. absolutize — resolve relative href/src against base (the item's link);
-//     relative URLs would otherwise resolve against the firehose host and 404.
-//     Images are marked loading="lazy" here.
-//  4. sanitize — bluemonday structural policy on the rendered result.
-//
-// Code blocks pass through untouched apart from the allowed language-* class
-// (the never-transform-inside-pre/code rule; nothing here rewrites text
-// nodes).
+// sanitize cleans a feed's HTML for publishing and counts its words. In order, it
+// removes what strip_selectors match, keeps the text of dropped blocks apart, makes
+// links absolute against base, and applies the policy. Code keeps its text and its
+// declared language.
 func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string, words int) {
 	if strings.TrimSpace(raw) == "" {
 		return "", 0
@@ -260,8 +244,7 @@ func reduceCodeClasses(n *html.Node) {
 	}
 }
 
-// languageToken returns the first declared-language class in a class list, or
-// "" (which the policy drops) when there is none.
+// languageToken is the first class that declares a language, or "".
 func languageToken(classes string) string {
 	for class := range strings.FieldsSeq(classes) {
 		if languageClass.MatchString(class) {
@@ -271,8 +254,7 @@ func languageToken(classes string) string {
 	return ""
 }
 
-// Clean re-sanitizes an HTML fragment with the structural policy. The render
-// layer uses it after excerpt truncation (the truncate-then-sanitize rule).
+// Clean applies the policy to a fragment again, as after cutting an excerpt.
 func Clean(fragment string) string { return policy.Sanitize(fragment) }
 
 func parseFragment(fragment string) ([]*html.Node, error) {
@@ -292,7 +274,7 @@ func matchesAny(n *html.Node, strip []cascadia.SelectorGroup) bool {
 	return false
 }
 
-// stripNodes removes descendants matching any strip selector.
+// stripNodes removes what the selectors match.
 func stripNodes(n *html.Node, strip []cascadia.SelectorGroup) {
 	if len(strip) == 0 {
 		return
@@ -342,8 +324,8 @@ func tiny(n *html.Node, attr string) bool {
 	return false
 }
 
-// absolutizeTree rewrites a[href] and img[src] to absolute URLs against base
-// and sets loading="lazy" on images.
+// absolutizeTree makes links and image addresses absolute against base, and marks
+// images to load lazily.
 func absolutizeTree(n *html.Node, base *url.URL) {
 	if n.Type == html.ElementNode {
 		switch n.DataAtom {
@@ -389,7 +371,7 @@ func setAttr(n *html.Node, name, val string) {
 	n.Attr = append(n.Attr, html.Attribute{Key: name, Val: val})
 }
 
-// textContent extracts the text of an HTML fragment.
+// textContent is the text of a fragment.
 func textContent(fragment string) string {
 	if fragment == "" {
 		return ""
@@ -407,12 +389,12 @@ func textContent(fragment string) string {
 	}
 }
 
-// countWords counts words in the text content of sanitized HTML.
+// countWords counts the words in a fragment.
 func countWords(clean string) int {
 	return len(strings.Fields(textContent(clean)))
 }
 
-// firstImgSrc returns the src of the first <img> in an HTML fragment, or "".
+// firstImgSrc is the address of the first image in a fragment, or "".
 func firstImgSrc(fragment string) string {
 	tok := html.NewTokenizer(strings.NewReader(fragment))
 	for {

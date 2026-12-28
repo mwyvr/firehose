@@ -15,14 +15,14 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// navLink is one entry in the cross-page nav strip.
+// navLink is one menu entry.
 type navLink struct {
 	Title   string
 	File    string
 	Current bool
 }
 
-// itemView is the template-facing projection of an item
+// itemView is an item as the template needs it.
 type itemView struct {
 	ID       string
 	Title    string
@@ -32,22 +32,22 @@ type itemView struct {
 	Datetime string
 	Display  string
 	Source   string
-	AlsoVia  string // dedupe: other sources carrying this exact story
+	AlsoVia  string // other feeds that carried the story
 	Author   string
 	ReadMins int
-	NoteURL  template.URL // operator's scheme, escaped substitutions
+	NoteURL  template.URL // template.URL, so the operator can use any scheme
 	BodyHTML template.HTML
 	Expand   bool
 	FullHTML template.HTML
 }
 
-// pageView is the river template's data.
+// pageView is what the page template gets.
 type pageView struct {
 	SiteTitle   string
 	Root        string // path from this page back to output_dir: "", "../", ...
 	Title       string
-	ThemeAttr   string // baked config default ("" = auto); toggle overrides
-	LinksNewTab bool   // render-time <base target="_blank">; nav pinned _self
+	ThemeAttr   string // "" follows the reader's system
+	LinksNewTab bool
 	Version     string
 	Atom        string // the page's Atom feed, or ""
 	Nav         []navLink
@@ -79,7 +79,6 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 		Title:       outputTitle(out),
 		Items:       make([]itemView, 0, len(items)),
 	}
-	// Mark the current page in a copy of the nav.
 	pv.Nav = make([]navLink, len(nav))
 	copy(pv.Nav, nav)
 	pv.Root = strings.Repeat("../", strings.Count(filepath.ToSlash(filepath.Join(".", out.File)), "/"))
@@ -107,7 +106,7 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 	return atomicWrite(filepath.Join(r.cfg.Settings.OutputDir, out.File), buf.Bytes())
 }
 
-// itemView resolves everything the template needs for one item.
+// itemView prepares an item for the page.
 func (r *Renderer) itemView(it *firehose.Item, out *firehose.Output, fm feedMeta, isAll bool) itemView {
 	s := r.cfg.Settings
 	scope := firehose.ResolveBody(s.Body, out.Body, fm.conf.Body)
@@ -138,7 +137,6 @@ func (r *Renderer) itemView(it *firehose.Item, out *firehose.Output, fm feedMeta
 
 	switch scope {
 	case firehose.BodyTitle:
-		// headline only
 	case firehose.BodyFull:
 		v.BodyHTML = template.HTML(it.BodyHTML)
 	case firehose.BodyExcerptExpand:
@@ -147,8 +145,7 @@ func (r *Renderer) itemView(it *firehose.Item, out *firehose.Output, fm feedMeta
 			v.Expand = true
 			v.FullHTML = template.HTML(it.BodyHTML)
 		}
-		// teaser-only: silent fallback to plain excerpt; the title-link is
-		// the escape hatch.
+		// A teaser has nothing more to expand.
 	default: // BodyExcerpt
 		v.BodyHTML = template.HTML(excerpt(it, s.ExcerptWords, img))
 	}
@@ -162,8 +159,7 @@ func readingTimeOn(global bool, override *bool) bool {
 	return global
 }
 
-// noteURL substitutes {title} and {url} (query-escaped) into the configured
-// note template and removes {quote}; anything else is left alone.
+// noteURL fills in {title} and {url} in the note template, and drops {quote}.
 func noteURL(tmpl, title, itemURL string) string {
 	repl := strings.NewReplacer(
 		"{title}", url.QueryEscape(title),
@@ -173,25 +169,22 @@ func noteURL(tmpl, title, itemURL string) string {
 	return repl.Replace(tmpl)
 }
 
-// anchorID derives the item's stable DOM id. The basis is content identity
-// (GUID, else URL) prefixed with the FEED's URL: the same story arriving via
-// two feeds must still get distinct ids — HTML requires unique ids, and the
-// read marker addresses elements by them. Content-derived, so anchors
-// survive cache rebuilds; feed-scoped, so they survive duplicates.
+// anchorID is the item's id on the page, which the "you were here" marker relies
+// on. It comes from the feed's URL and the item's GUID, so that it survives a
+// rebuilt cache and one story from two feeds gets two ids.
 func anchorID(feedURL string, it *firehose.Item) string {
 	basis := it.GUID
 	if basis == "" {
 		basis = it.URL
 	}
 	if basis == "" {
-		return it.ID.String() // no stable identity; kid.ID is the best left
+		return it.ID.String()
 	}
 	sum := sha256.Sum256([]byte(feedURL + "|" + basis))
 	return hex.EncodeToString(sum[:6])
 }
 
-// inWindow narrows the widest-window query result to each feed's own
-// display window (per-feed override, else the global setting).
+// inWindow drops the items that are too old for their own feed's window.
 func (r *Renderer) inWindow(now time.Time, items []*firehose.Item, meta map[int64]feedMeta) []*firehose.Item {
 	kept := items[:0]
 	for _, it := range items {
@@ -216,8 +209,8 @@ func (r *Renderer) limitPerFeed(items []*firehose.Item, meta map[int64]feedMeta)
 	return kept
 }
 
-// feedOrder maps stored feed IDs to config order — the dedupe tiebreaker
-// ("earlier in the config wins" is the operator's preference ranking).
+// feedOrder maps each feed's ID to its place in the config. When duplicates tie,
+// the earlier feed wins.
 func (r *Renderer) feedOrder(meta map[int64]feedMeta) map[int64]int {
 	byURL := map[string]int{}
 	for i, fc := range r.cfg.Feeds {

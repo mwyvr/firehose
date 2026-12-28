@@ -12,10 +12,7 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// TestRewriteHostThroughPipeline pins the syndicated-CMS fix end to end: a
-// feed whose links and GUIDs carry the parent network's hostname stores
-// items pointing at the real site — and the rule travels the config
-// overlay like every other per-feed setting.
+// Links and GUIDs that name another site are corrected before storing.
 func TestRewriteHostThroughPipeline(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `<?xml version="1.0"?><rss version="2.0"><channel><title>Local TV</title>

@@ -5,8 +5,7 @@ import (
 	"time"
 )
 
-// DefaultConfig returns the built-in configuration that a config file
-// decodes over.
+// DefaultConfig returns the defaults, which a config file is read over.
 func DefaultConfig() *Config {
 	return &Config{
 		Settings: Settings{
@@ -28,16 +27,13 @@ func DefaultConfig() *Config {
 		Fonts: FontConfig{
 			ContentFamily: defaultContentFamily,
 			ChromeFamily:  defaultChromeFamily,
-			// CSSURL left unset: whether the remote default applies
-			// depends on whether self-hosted sources are configured. See
-			// Config.FontsCSSURL.
+			// CSSURL has its default in Config.FontsCSSURL.
 		},
 		Fetch: DefaultFetchConfig(),
 	}
 }
 
-// DefaultFetchConfig returns built-in fetch settings for tools that run
-// without a config file (firehose test).
+// DefaultFetchConfig is for `firehose test`, which works without a config.
 func DefaultFetchConfig() FetchConfig {
 	return FetchConfig{
 		Concurrency:    defaultConcurrency,
@@ -48,8 +44,7 @@ func DefaultFetchConfig() FetchConfig {
 	}
 }
 
-// compactDuration renders a duration in the terse form the config uses
-// ("336h", "20s") rather than time.Duration's "336h0m0s".
+// compactDuration writes a duration as the config does: "336h", not "336h0m0s".
 func compactDuration(d time.Duration) string {
 	switch {
 	case d%time.Hour == 0:
@@ -61,9 +56,8 @@ func compactDuration(d time.Duration) string {
 	}
 }
 
-// DefaultConfigTOML returns a complete, annotated configuration with every
-// option shown at its default value, Options with no default are shown
-// commented.
+// DefaultConfigTOML is the config that `firehose init` prints: every option at its
+// default, those without one commented out.
 func DefaultConfigTOML() string {
 	d := DefaultConfig()
 	return fmt.Sprintf(`# firehose configuration
@@ -74,7 +68,7 @@ func DefaultConfigTOML() string {
 
 [settings]
 output_dir      = "/var/www/firehose"          # generated HTML written here (required)
-cache_db        = "/var/lib/firehose/cache.db" # fetch cache; disposable by design (required)
+cache_db        = "/var/lib/firehose/cache.db" # fetch cache; safe to delete (required)
 display_window  = %q     # how much river renders (14 days)
 cache_retention = %q     # GUID/dedupe history; must be >= display_window (30 days)
 # timezone      = "America/Vancouver"  # IANA name; default: system local time
@@ -160,7 +154,7 @@ categories = ["example"]               # the sections it appears in; may be seve
 # timezone        = "America/Edmonton" # of dates that come without a zone
 # rewrite_host    = { "wrong.example" = "right.example" }  # in links and GUIDs; covers subdomains
 
-# Fetching. Some sites block an honest robot; compare "firehose test URL" with
+# Fetching. Some sites block robots; compare "firehose test URL" with
 # "firehose test -ua 'Mozilla/5.0 ...' URL" before setting user_agent.
 # fetch_every     = "6h"               # least time between fetches; default every run
 # user_agent      = "Mozilla/5.0 ..."

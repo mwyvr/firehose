@@ -2,13 +2,10 @@ package firehose
 
 import "strings"
 
-// Categories are case-insensitive everywhere they are COMPARED — "Tech",
-// "tech", and "TECH" name one category — while display preserves whatever
-// the operator wrote. "*" is the ALL wildcard and matches literally. This
-// file is the single definition of category matching; sqlite filtering,
-// OPML grouping, and validation all delegate here.
+// Categories compare without regard to case and display as written. "*" matches
+// every category. All category matching goes through this file.
 
-// ContainsCategory reports whether cats contains want, case-insensitively.
+// ContainsCategory reports whether cats contains want, ignoring case.
 func ContainsCategory(cats []string, want string) bool {
 	for _, c := range cats {
 		if strings.EqualFold(c, want) {
@@ -18,8 +15,8 @@ func ContainsCategory(cats []string, want string) bool {
 	return false
 }
 
-// CategoriesIntersect reports whether cats intersects want,
-// case-insensitively; "*" in want matches everything.
+// CategoriesIntersect reports whether cats and want share a category, ignoring
+// case. "*" in want matches everything.
 func CategoriesIntersect(cats, want []string) bool {
 	for _, w := range want {
 		if w == "*" || ContainsCategory(cats, w) {

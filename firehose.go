@@ -1,5 +1,5 @@
-// Package firehose defines the domain types and service interfaces for firehose, the application.
-// firehose, the application, is an RSS aggregator that produces static HTML in a river-of-news format.
+// Package firehose holds firehose's domain types and the interfaces of its
+// services. firehose turns RSS and Atom feeds into static "river of news" pages.
 package firehose
 
 import (
@@ -8,21 +8,20 @@ import (
 	"time"
 )
 
-// Application error codes.
+// Error codes.
 const (
-	ECONFLICT = "conflict"  // action cannot proceed against current state
-	EHTTP     = "http"      // the server refused or failed (e.g. HTTP 403, 500)
-	EINTERNAL = "internal"  // unexpected internal error
-	EINVALID  = "invalid"   // validation failed / malformed input
-	ENETWORK  = "network"   // no usable connection (DNS, TLS, refused)
-	ENOTFOUND = "not_found" // entity not found (e.g. HTTP 404 feed)
-	EPANIC    = "panic"     // recovered per-feed panic
-	EPARSE    = "parse"     // fetched OK but content would not parse (bad XML)
-	ETIMEOUT  = "timeout"   // fetch timed out
+	ECONFLICT = "conflict"  // not possible in the current state
+	EHTTP     = "http"      // the server refused or failed (HTTP 403, 500)
+	EINTERNAL = "internal"  // unexpected
+	EINVALID  = "invalid"   // bad input
+	ENETWORK  = "network"   // no connection (DNS, TLS, refused)
+	ENOTFOUND = "not_found" // no such thing (HTTP 404)
+	EPANIC    = "panic"     // a panic while handling one feed
+	EPARSE    = "parse"     // fetched, but not a readable feed
+	ETIMEOUT  = "timeout"   // took too long
 )
 
-// Error is a domain error carrying a machine-readable Code and a
-// human-readable Message. Mirrors the WTF error pattern.
+// Error carries a code for programs and a message for people.
 type Error struct {
 	Code    string
 	Message string
@@ -33,8 +32,7 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("firehose error: code=%s message=%s", e.Code, e.Message)
 }
 
-// ErrorCode unwraps an application error code from err, or returns EINTERNAL if
-// none is present, or "" if err is nil.
+// ErrorCode returns err's code: EINTERNAL if it has none, "" if err is nil.
 func ErrorCode(err error) string {
 	var e *Error
 	switch {
@@ -47,7 +45,7 @@ func ErrorCode(err error) string {
 	}
 }
 
-// Errorf constructs an *Error with a formatted message.
+// Errorf returns an *Error with a formatted message.
 func Errorf(code, format string, args ...any) *Error {
 	return &Error{
 		Code:    code,
@@ -73,8 +71,5 @@ func Span(d time.Duration) string {
 	return fmt.Sprintf("%d %s", n, name)
 }
 
-// Version is the build version, injected at build time via
-// -ldflags "-X github.com/mwyvr/firehose.Version=..." (see Makefile).
-// Plain `go build` produces "dev". Shown by -h, `firehose version`, and the
-// page footer.
+// Version is set at build time (see Makefile). A plain `go build` leaves "dev".
 var Version = "dev"

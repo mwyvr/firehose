@@ -10,7 +10,7 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// writeAssets writes style.css (fonts injected from config) and river.js.
+// writeAssets writes the stylesheet, script, and icons.
 func (r *Renderer) writeAssets() error {
 	var buf bytes.Buffer
 	if err := r.css.Execute(&buf, fontsView(r.cfg)); err != nil {
@@ -59,10 +59,8 @@ func writeChromaCSS(buf *bytes.Buffer, light, dark string) error {
 	return nil
 }
 
-// prefixSelectors scopes every rule in a chroma-emitted stylesheet under
-// prefix. Chroma's WriteCSS emits one rule per line, optionally preceded by
-// a same-line comment: `/* Name */ .chroma .k { ... }`. Lines without a rule
-// pass through untouched.
+// prefixSelectors puts prefix before every selector of a stylesheet written by
+// chroma, which has one rule per line, sometimes after a comment.
 func prefixSelectors(css, prefix string) string {
 	lines := strings.Split(css, "\n")
 	for i, line := range lines {
@@ -85,8 +83,7 @@ func prefixSelectors(css, prefix string) string {
 	return strings.Join(lines, "\n")
 }
 
-// fontsCtx is the stylesheet template's context: FontConfig plus the
-// resolved remote URL.
+// fontsCtx is what the stylesheet template gets.
 type fontsCtx struct {
 	firehose.FontConfig
 	CSSURL string

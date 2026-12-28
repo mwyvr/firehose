@@ -28,21 +28,19 @@ const rssTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 </item>
 </channel></rss>`
 
-// Fixture dates are relative to now: a hardcoded date eventually falls past
-// cache_retention and every pipeline test starts storing nothing.
+// Dates are relative to now. Fixed ones would one day be past cache_retention.
 
-// zonedAgo renders a pubDate with an explicit offset (gofeed parses it).
+// zonedAgo writes a date with its offset, which gofeed reads.
 func zonedAgo(ago time.Duration) string {
 	return time.Now().Add(-ago).Format(time.RFC1123Z)
 }
 
-// looseAgo renders a zoneless pubDate in the rescue layout, in UTC so the
-// parser's UTC assumption round-trips exactly.
+// looseAgo writes a date without a zone, in UTC.
 func looseAgo(ago time.Duration) string {
 	return time.Now().UTC().Add(-ago).Format("Mon, 2 January 2006 15:04:05")
 }
 
-// rssBody fills the template with a fresh date.
+// rssBody returns a document with a fresh date.
 func rssBody(base string) string {
 	return fmt.Sprintf(rssTemplate, base, zonedAgo(time.Hour))
 }
@@ -264,8 +262,7 @@ func TestNotFoundSetsENOTFOUND(t *testing.T) {
 	}
 }
 
-// panicTransport forces a panic inside the fetch path to prove per-feed
-// isolation: the run continues and the feed records EPANIC.
+// panicTransport panics during a fetch.
 type panicTransport struct{}
 
 func (panicTransport) RoundTrip(*http.Request) (*http.Response, error) {
@@ -341,7 +338,7 @@ func TestSanitizeEmptyAndGarbageBase(t *testing.T) {
 	if clean, words := sanitize("", "https://x.example/", nil); clean != "" || words != 0 {
 		t.Errorf("empty input: %q %d", clean, words)
 	}
-	// Unparseable/relative base: links stay as-is but sanitization still runs.
+	// Links stay as they are, but the rest is still cleaned.
 	clean, _ := sanitize(`<p onclick="x">hi <a href="/rel">r</a></p>`, "not a url", nil)
 	if strings.Contains(clean, "onclick") {
 		t.Errorf("sanitization must not depend on base URL: %s", clean)
@@ -380,8 +377,7 @@ func TestNormalizeTypography(t *testing.T) {
 			t.Errorf("missing %q in %s", want, out)
 		}
 	}
-	// Code untouched: straight quotes survive inside pre/code (entity-encoded
-	// by the renderer; browsers decode them back to straight quotes).
+	// Code keeps its straight quotes, written as entities.
 	if !strings.Contains(out, `x = &#34;raw&#34; -- &#39;code&#39;...`) {
 		t.Errorf("typography leaked into code: %s", out)
 	}
@@ -473,10 +469,7 @@ func TestProbeParseFailureCapturesSnippet(t *testing.T) {
 	}
 }
 
-// TestClientSpeaksHTTP1Only pins the deliberate h2 opt-out: against an
-// HTTP/2-capable TLS server, the fetch client must negotiate HTTP/1.1 —
-// CDN h2 fingerprinting (the CBC stream-reset failure) is avoided by never
-// speaking h2 at all.
+// Even a server that offers HTTP/2 must get HTTP/1.1. See newHTTPClient.
 func TestClientSpeaksHTTP1Only(t *testing.T) {
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, r.Proto)
@@ -503,11 +496,8 @@ func TestClientSpeaksHTTP1Only(t *testing.T) {
 	}
 }
 
-// TestConfigOverlayReachesFetcher is the regression test for a real bug:
-// filters/strips/overrides live only in config, but real runs source feeds
-// from the DB, which does not persist them. Run() must overlay config onto
-// stored rows — this test hands the fetcher a BARE feed (as the DB would)
-// and asserts the config-declared exclude and UA override still apply.
+// The cache doesn't hold filters or request overrides, so Run must add them from
+// the config. This was once a bug.
 func TestConfigOverlayReachesFetcher(t *testing.T) {
 	var gotUA string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -519,10 +509,10 @@ func TestConfigOverlayReachesFetcher(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// Bare feed, exactly as FindFeeds would return it from the cache.
+	// As the cache returns it.
 	bare := &firehose.Feed{ID: 1, URL: srv.URL}
 	h := newHarness(t, []*firehose.Feed{bare})
-	// Config declares the overrides for that URL.
+	// The config has the overrides.
 	h.fetcher.cfg.Feeds = []firehose.FeedConf{{
 		URL:       srv.URL,
 		Exclude:   []string{"sponsored"},
@@ -574,10 +564,7 @@ func TestForceIgnoresBackoffGate(t *testing.T) {
 	}
 }
 
-// TestFetchAllItemsAgedOutDoesNotStampLastSuccess pins the honest
-// LastSuccess semantics: a feed that parses fine but whose every entry
-// falls to the retention gate yields no storable items — LastFetched
-// stamps, LastSuccess does not, so quiet-feed detection sees the truth.
+// A feed whose entries are all too old was fetched, but brought nothing.
 func TestFetchAllItemsAgedOutDoesNotStampLastSuccess(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `<?xml version="1.0"?><rss version="2.0"><channel>
@@ -607,8 +594,7 @@ func TestFetchAllItemsAgedOutDoesNotStampLastSuccess(t *testing.T) {
 	}
 }
 
-// TestProbeSendsFetcherHeaders asserts the probe and the fetcher present
-// identical User-Agent, Accept, and Accept-Language headers.
+// firehose test must send what a fetch sends, or it proves nothing.
 func TestProbeSendsFetcherHeaders(t *testing.T) {
 	type got struct{ ua, accept, al string }
 	capture := func(r *http.Request) got {
@@ -643,8 +629,6 @@ func TestProbeSendsFetcherHeaders(t *testing.T) {
 	}
 }
 
-// TestProbeChainPermanentVerdict asserts ChainPermanent is true only for
-// an end-to-end permanent redirect chain.
 func TestProbeChainPermanentVerdict(t *testing.T) {
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
@@ -683,8 +667,7 @@ func TestProbeChainPermanentVerdict(t *testing.T) {
 	}
 }
 
-// TestRunLogsFetchFailures: each failed feed writes one log line naming
-// the URL and the classified error; successful feeds write nothing.
+// One log line per failed feed, none for the others.
 func TestRunLogsFetchFailures(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/bad" {

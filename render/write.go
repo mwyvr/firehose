@@ -7,8 +7,8 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// mkdirPublic is MkdirAll giving each directory it creates mode 0755 whatever
-// the umask. Existing directories are left as they are.
+// mkdirPublic creates dir and any missing parents, readable by the web server
+// whatever the umask. Existing directories stay as they are.
 func mkdirPublic(dir string) error {
 	if _, err := os.Stat(dir); err == nil {
 		return nil
@@ -27,9 +27,8 @@ func mkdirPublic(dir string) error {
 	return os.Chmod(dir, 0o755)
 }
 
-// atomicWrite writes data to path via a temp file + rename so a reader never
-// sees a truncated page. Files land world-readable (0644, dirs 0755) by
-// design: the output is public web content served by a different user.
+// atomicWrite writes a file under a temporary name and renames it, so nobody sees
+// half a page. It is readable by all, as the web server runs as another user.
 func atomicWrite(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := mkdirPublic(dir); err != nil {
@@ -40,7 +39,7 @@ func atomicWrite(path string, data []byte) error {
 		return firehose.Errorf(firehose.EINTERNAL, "render: temp file in %s: %v", dir, err)
 	}
 	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }() // no-op after successful rename
+	defer func() { _ = os.Remove(tmpName) }()
 
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()

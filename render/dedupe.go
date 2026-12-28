@@ -8,22 +8,19 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// Cross-feed dedupe: the same story arriving via multiple feeds renders
-// once per page. Identity is the canonical item URL (exact match after
-// tracker-stripping), plus the entry when a feed links several to one page;
-// items without a URL are never deduped.
+// Merging duplicates: a story that several feeds carry shows once per page.
+// Stories are the same if their links are, ignoring click tracking. Where one feed
+// links several entries to a page, the entry must match too. Stories without a
+// link are never merged.
 
-// trackerParams are query parameters that identify the click, not the
-// content. Matched case-insensitively; utm_* matches by prefix.
+// trackerParams are query parameters that track the click. utm_* counts too.
 var trackerParams = map[string]bool{
 	"cmp": true, "cmpid": true, "fbclid": true, "gclid": true,
 	"igshid": true, "mc_cid": true, "mc_eid": true,
 }
 
-// canonicalItemURL normalizes an item URL: lowercased scheme and host,
-// fragment dropped, tracker params removed, remaining query preserved in
-// order. Trailing slashes and scheme are significant; unparseable input
-// is returned as-is.
+// canonicalItemURL is raw without what doesn't change the page it leads to: the
+// fragment, tracking parameters, and the case of scheme and host.
 func canonicalItemURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
@@ -59,7 +56,7 @@ func fragment(raw string) string {
 }
 
 // entryOnPage tells apart entries that link to one page, as changelogs and
-// podcasts do: by the fragment, else the title.
+// podcasts do, by the fragment or else the title.
 func entryOnPage(it *firehose.Item) string {
 	if frag := fragment(it.URL); frag != "" {
 		return "#" + frag
@@ -91,10 +88,10 @@ func sharedPages(items []*firehose.Item) map[string]bool {
 	return shared
 }
 
-// dedupeItems collapses duplicates in a newest-first slice. Winner per
-// story: full content, then earliest published, then config feed
-// order. Returns kept items in original order and, per kept item, the
-// other source titles in config feed order.
+// dedupeItems merges duplicates in items, which are newest first. Of each story it
+// keeps the copy with the full text, else the earliest, else the one whose feed
+// comes first in the config. It also returns the titles of the other feeds that
+// carried each story. It reuses the items slice.
 func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[int64]int) ([]*firehose.Item, map[*firehose.Item][]string) {
 	shared := sharedPages(items)
 	groups := map[string][]*firehose.Item{}

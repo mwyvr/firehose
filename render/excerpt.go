@@ -12,27 +12,18 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// excerpt produces the excerpt-scope rendering of an item body.
+// excerpt shortens an item to words words, as HTML. Code blocks are left out: half
+// a program is no use in a teaser. So are images, apart from the lead image when
+// image asks for it.
 //
-// The two axes from the design:
-//
-//  1. Text: walk the parsed tree accumulating words until the budget is
-//     reached, truncating at element granularity on a word boundary. Code
-//     blocks are DROPPED from excerpts entirely — the never-cut-inside-pre/code
-//     rule, resolved at whole-block granularity: a teaser is no place for a
-//     half-shown program, and including whole blocks would blow the budget.
-//  2. Image: "none" strips all images; "lead" strips all images then restores
-//     the item's single LeadImage (lazy, if one exists) ahead of the text.
-//
-// Order: truncate the PARSED TREE, then re-sanitize the serialized fragment
-// (feed.Clean). Never truncate a serialized HTML string.
+// It cuts the parsed tree, never the HTML text, and sanitizes the result.
 func excerpt(it *firehose.Item, words int, image firehose.ExcerptImage) string {
-	src := it.SummaryHTML // excerpt source of truth: feed summary first
+	src := it.SummaryHTML
 	if !hasText(truncateWords(src, words)) {
-		src = it.BodyHTML // else truncate the (sanitized) body
+		src = it.BodyHTML
 	}
 	if strings.TrimSpace(src) == "" {
-		return leadImageHTML(it, image) // nothing textual; maybe just the image
+		return leadImageHTML(it, image) // no text, but maybe an image
 	}
 
 	truncated := truncateWords(src, words)
@@ -40,7 +31,7 @@ func excerpt(it *firehose.Item, words int, image firehose.ExcerptImage) string {
 	return out
 }
 
-// hasText reports whether a fragment has anything to read.
+// hasText reports whether a fragment has any text.
 func hasText(fragment string) bool {
 	tok := html.NewTokenizer(strings.NewReader(fragment))
 	for {
@@ -55,7 +46,7 @@ func hasText(fragment string) bool {
 	}
 }
 
-// leadImageHTML renders the restored lead image for image == "lead".
+// leadImageHTML returns the item's lead image if image asks for it, else "".
 func leadImageHTML(it *firehose.Item, image firehose.ExcerptImage) string {
 	if image != firehose.ExcerptImageLead || it.LeadImage == "" {
 		return ""
@@ -67,16 +58,13 @@ func leadImageHTML(it *firehose.Item, image firehose.ExcerptImage) string {
 	return b.String()
 }
 
-// truncateWords walks the fragment tree, keeping nodes until the word budget
-// is exhausted. Images and pre blocks are dropped (images are handled by the
-// lead-image axis; code blocks never appear truncated). Truncation lands on a
-// word boundary with an ellipsis.
+// truncateWords keeps the first budget words of a fragment, without its images and
+// code blocks, and marks the cut with an ellipsis.
 func truncateWords(fragment string, budget int) string {
 	ctxNode := &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
 	nodes, err := html.ParseFragment(strings.NewReader(fragment), ctxNode)
 	if err != nil {
-		// Fall back to a plain-text truncation of the stripped content; the
-		// caller re-sanitizes either way.
+		// Cut it as plain text; the caller sanitizes the result.
 		fields := strings.Fields(fragment)
 		if len(fields) > budget {
 			fields = fields[:budget]
@@ -119,7 +107,7 @@ func truncateWords(fragment string, budget int) string {
 	return htmlx.Rewrite(buf.String())
 }
 
-// proseWords counts the words an excerpt could show.
+// proseWords counts the words under n that an excerpt could show.
 func proseWords(n *html.Node) int {
 	switch {
 	case n.Type == html.TextNode:
@@ -134,8 +122,8 @@ func proseWords(n *html.Node) int {
 	return total
 }
 
-// markCut ends the last text under n with an ellipsis, reporting whether
-// there was any.
+// markCut adds an ellipsis to the last text under n and reports whether there was
+// any.
 func markCut(n *html.Node) bool {
 	if n.Type == html.TextNode {
 		text := strings.TrimRightFunc(n.Data, unicode.IsSpace)
@@ -155,11 +143,8 @@ func markCut(n *html.Node) bool {
 	return false
 }
 
-// truncateText cuts s after budget words, preserving the ORIGINAL bytes of
-// the kept prefix — leading and internal whitespace included. Rebuilding via
-// strings.Fields+Join here once fused a link with the following word ("Route
-// 25takes"): the space separating inline elements lives at the START of the
-// adjacent text node, and Fields eats it.
+// truncateText cuts s after budget words and keeps its white space as it is. The
+// space at the start may be all that separates it from a link before it.
 func truncateText(s string, budget int) (out string, used int, cut bool) {
 	count := 0
 	inWord := false
@@ -178,7 +163,7 @@ func truncateText(s string, budget int) (out string, used int, cut bool) {
 			count++
 		}
 	}
-	return s, count, false // fits (a final word ending at EOS is within budget)
+	return s, count, false
 }
 
 // hasContent reports whether n holds text, a line break or a rule.
@@ -194,9 +179,8 @@ func hasContent(n *html.Node) bool {
 	return false
 }
 
-// prune trims node n to the remaining word budget, returning nil if the node
-// should be dropped entirely. It mutates the tree in place (the tree is
-// throwaway, parsed for this call).
+// prune cuts n down to the remaining words, changing it in place. It returns nil
+// if nothing of n should stay.
 func prune(n *html.Node, remaining *int) *html.Node {
 	if *remaining <= 0 {
 		return nil
@@ -206,7 +190,7 @@ func prune(n *html.Node, remaining *int) *html.Node {
 		out, used, cut := truncateText(n.Data, *remaining)
 		if !cut {
 			*remaining -= used
-			return n // untouched: inter-node whitespace preserved
+			return n
 		}
 		n.Data = out
 		*remaining = 0
@@ -214,8 +198,7 @@ func prune(n *html.Node, remaining *int) *html.Node {
 	case html.ElementNode:
 		switch n.DataAtom {
 		case atom.Pre, atom.Img, atom.Figure:
-			// Dropped from excerpts: code blocks are never cut, images are
-			// the lead-image axis's business (figure typically wraps an img).
+			// Never cut a code block. The lead image is added separately.
 			return nil
 		}
 	case html.CommentNode:

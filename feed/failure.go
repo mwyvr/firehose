@@ -65,7 +65,7 @@ func describe(err error) (code, reason string) {
 	case errors.Is(err, os.ErrPermission):
 		return internal, "no permission to read the file"
 	}
-	// These quote addresses around the cause.
+	// These errors quote an address before the cause.
 	var ue *url.Error
 	var oe *net.OpError
 	switch {

@@ -52,8 +52,7 @@ categories = ["gov"]
 	if cfg.Location == nil {
 		t.Error("location not resolved")
 	}
-	// The three true-by-default bools, absent from the config, must come back
-	// true (via toml.MetaData absence detection, not zero-value).
+	// On by default, so absent must not mean false.
 	if !cfg.Settings.Typography || !cfg.Settings.ReadingTime || !cfg.Settings.Highlight {
 		t.Errorf("bool defaults: typography=%v reading_time=%v highlight=%v (want all true)",
 			cfg.Settings.Typography, cfg.Settings.ReadingTime, cfg.Settings.Highlight)
@@ -145,7 +144,6 @@ func TestToOutputsAppendsHealth(t *testing.T) {
 	}
 }
 
-// TestDefaultConfigTOMLRoundTrips keeps code and test in honest agreement
 func TestPerHostSerialExplicitFalseHonored(t *testing.T) {
 	path := writeConfig(t, `
 [fetch]
@@ -251,8 +249,7 @@ display_window = "1440h"
 	}
 }
 
-// TestCategoryCaseInsensitiveValidation pins the fix: a feed tagged "Tech"
-// reaching an output selecting "tech" is valid — categories compare folded.
+// Categories compare without regard to case.
 func TestCategoryCaseInsensitiveValidation(t *testing.T) {
 	_, err := LoadConfig(writeConfig(t, `
 [[output]]

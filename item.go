@@ -7,38 +7,32 @@ import (
 	"github.com/mwyvr/kid/v2"
 )
 
-// Item is a single feed entry, already sanitized (and, where the feed declared
-// a language, highlighted). BodyHTML is safe to render directly.
+// Item is one feed entry, sanitized and ready to publish.
 type Item struct {
-	ID     kid.ID // first-class value type; id.Time() etc.
+	ID     kid.ID
 	FeedID int64
-	GUID   string // feed-provided; dedupe key with FeedID
+	GUID   string // identifies the entry within its feed
 
 	Title  string
-	URL    string // source link; MAY be empty (see linkless-title rule)
+	URL    string // may be empty
 	Author string
 
-	Published time.Time // sort key for the river (TZ-correct, ParseInLocation)
+	Published time.Time
 
-	// BodyHTML is the sanitized item body. When FullContent is true this is the
-	// whole item (content:encoded); otherwise it is a teaser (description).
+	// BodyHTML is the whole story if FullContent is true, else a teaser.
 	BodyHTML string
 
-	// SummaryHTML is the sanitized feed-provided summary when it is distinct
-	// from the body (feed shipped both content:encoded and description).
-	// Excerpt source-of-truth prefers this over truncating BodyHTML.
+	// SummaryHTML is the feed's own summary, when it sent one besides the body.
+	// Excerpts prefer it.
 	SummaryHTML string
 
-	// LeadImage is the first image URL for the item — the first inline <img>
-	// in the sanitized body, else the first image enclosure/media thumbnail.
-	// Used when excerpt_image = "lead" restores an image to a text excerpt.
+	// LeadImage is the story's first image, for excerpt_image = "lead".
 	LeadImage string
 
-	// FullContent gates excerpt+expand: the expand affordance is only offered
-	// when the feed actually shipped a full body. Inferred at fetch time.
+	// FullContent reports whether the feed sent the whole story.
 	FullContent bool
 
-	// WordCount of the sanitized text, for the reading-time hint.
+	// WordCount is for the reading time.
 	WordCount int
 
 	FetchedAt time.Time
@@ -48,37 +42,32 @@ type Item struct {
 	// lists it.
 	Undated bool
 
-	// Categories are inherited from the item's feed at render time (not stored
-	// on the row). Populated when rendering the ALL river's section label.
+	// Categories are the feed's, filled in by FindItems.
 	Categories []string
 }
 
-// ReadingTime returns an estimated read duration from WordCount (~220 wpm),
-// rounded up to whole minutes with a floor of one.
+// ReadingTime estimates the time to read the item, in whole minutes, at least one.
 func (it *Item) ReadingTime() time.Duration {
 	const wpm = 220
 	mins := max((it.WordCount+wpm-1)/wpm, 1)
 	return time.Duration(mins) * time.Minute
 }
 
-// HasLink reports whether the item has a usable source URL. When false, the
-// template renders the title as plain text rather than a dead anchor.
+// HasLink reports whether the item links anywhere.
 func (it *Item) HasLink() bool { return it.URL != "" }
 
-// ItemStat is the health page's view of one cached item.
+// ItemStat is what the health page needs to know of an item.
 type ItemStat struct {
 	FeedID    int64
 	Published time.Time
 }
 
-// ItemFilter narrows which items render into an output; a section is a
-// filter, and the ALL river is a filter with empty Categories.
+// ItemFilter selects a page's items.
 type ItemFilter struct {
-	// Categories selects items in any of these categories. Empty selects all
-	// (the ALL river).
+	// Categories selects items in any of these. Empty selects all.
 	Categories []string
 
-	// Since bounds the display window (e.g. now - 14d). Zero means unbounded.
+	// Since leaves out older items. Zero leaves out none.
 	Since time.Time
 
 	// FeedID selects one feed's items. Zero selects every feed's.
@@ -88,29 +77,25 @@ type ItemFilter struct {
 	Offset int
 }
 
-// ItemService is the cache's item store. Implemented by the sqlite package and
-// mock for tests.
+// ItemService stores items. The sqlite and mock packages implement it.
 type ItemService interface {
-	// FindItems returns items matching filter, newest-first (Published desc,
-	// then ID as a stable tiebreaker for deterministic output), and the total
-	// count.
+	// FindItems returns the items matching filter, newest first and always in the
+	// same order, and how many match in all.
 	FindItems(ctx context.Context, filter ItemFilter) ([]*Item, int, error)
 
-	// UpsertItems inserts new items and updates changed ones, keyed by
-	// (FeedID, GUID). Existing IDs are preserved so kid.ID stays stable.
+	// UpsertItems stores items, updating those with a known FeedID and GUID. IDs and
+	// publish times stay as first stored.
 	UpsertItems(ctx context.Context, items []*Item) error
 
-	// ReplaceItems swaps everything stored for one feed for items, or changes
-	// nothing if it fails.
+	// ReplaceItems swaps one feed's stored items for items, or changes nothing if it
+	// fails.
 	ReplaceItems(ctx context.Context, feedID int64, items []*Item) error
 
-	// ItemStats returns (FeedID, Published) for every cached item — enough
-	// for the health page to compute per-feed shown/cached counts without
-	// loading bodies.
+	// ItemStats returns an ItemStat for every stored item.
 	ItemStats(ctx context.Context) ([]ItemStat, error)
 
-	// PurgeExpired deletes items older than the cache retention cutoff. Returns
-	// the number removed. (Distinct from the display window: retention keeps
-	// GUID history longer to prevent re-published old items reappearing.)
+	// PurgeExpired deletes items published before olderThan and returns how many. The
+	// cache keeps items longer than pages show them, so that old ones published again
+	// are recognized.
 	PurgeExpired(ctx context.Context, olderThan time.Time) (int, error)
 }

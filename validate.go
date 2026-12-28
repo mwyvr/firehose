@@ -19,8 +19,7 @@ var reservedFiles = map[string]bool{
 	"apple-touch-icon-precomposed.png": true,
 }
 
-// Validate checks the fully-defaulted config for internal consistency. Returns
-// the first problem as an EINVALID error. This is the core of `firehose check`.
+// Validate returns the first problem it finds in the config.
 func (c *Config) Validate() error {
 	s := c.Settings
 	if s.OutputDir == "" {
@@ -64,15 +63,14 @@ func (c *Config) Validate() error {
 		return Errorf(EINVALID, "at least one [[output]] is required")
 	}
 
-	// Collect the set of categories any output selects, and detect an ALL
-	// river. Validate per-output fields and duplicate output files.
+	// Check each page, and note which categories the pages show.
 	seenFile := map[string]string{} // file -> output name
 	cacheFile := s.cacheInOutputDir()
 	if reservedFiles[cacheFile] {
 		return Errorf(EINVALID, "settings.cache_db %q is a file firehose writes to output_dir", s.CacheDB)
 	}
 	seenName := map[string]bool{}
-	selected := map[string]bool{} // categories covered by some output
+	selected := map[string]bool{} // categories some page shows
 	haveAll := false
 
 	for i := range c.Outputs {
@@ -88,7 +86,7 @@ func (c *Config) Validate() error {
 		if o.File == "" {
 			return Errorf(EINVALID, "output %q: file is required", o.Name)
 		}
-		// As the file is written: under output_dir, leading slash or not.
+		// The file as it will be written, however it is spelled.
 		target := filepath.Join(".", o.File)
 		if !filepath.IsLocal(target) || target == "." {
 			return Errorf(EINVALID, "output %q: file %q must be inside output_dir", o.Name, o.File)
@@ -127,12 +125,12 @@ func (c *Config) Validate() error {
 			if cat == "*" {
 				haveAll = true
 			} else {
-				selected[strings.ToLower(cat)] = true // matching is case-insensitive
+				selected[strings.ToLower(cat)] = true
 			}
 		}
 	}
 
-	// Atom feeds, once every page's file is known.
+	// Now that every page's file is known, check the Atom feeds' files.
 	for i := range c.Outputs {
 		o := &c.Outputs[i]
 		if ResolveAtom(s.Atom, o.Atom, "") == AtomNone {
@@ -154,9 +152,7 @@ func (c *Config) Validate() error {
 		seenFile[target] = o.Name
 	}
 
-	// Every feed category must be reachable: either an ALL river exists, or
-	// some output selects that category. Otherwise items would be fetched and
-	// never rendered anywhere — a silent black hole.
+	// Some page must show each feed, or it would be fetched and never seen.
 	switch c.Settings.Theme {
 	case "auto", "light", "dark":
 	default:
@@ -243,7 +239,7 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-// cacheInOutputDir is cache_db relative to output_dir, or "" if unknown.
+// cacheInOutputDir is cache_db relative to output_dir, or "" if that can't be told.
 func (s Settings) cacheInOutputDir() string {
 	name, _, _ := strings.Cut(strings.TrimPrefix(s.CacheDB, "file:"), "?")
 	if !strings.HasPrefix(s.CacheDB, "file:") {

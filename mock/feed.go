@@ -1,6 +1,5 @@
-// Package mock provides hand-written mocks of the root service interfaces for
-// testing, in the WTF style: a struct of function fields, each method
-// delegating to its field.
+// Package mock provides stand-ins for the services in tests. Each method calls the
+// function field of the same name.
 package mock
 
 import (

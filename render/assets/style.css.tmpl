@@ -1,4 +1,4 @@
-/* firehose — one voice. Tokens + dark mode + fluid type; no breakpoints. */
+/* Type and spacing scale with the window, so there are no breakpoints. */
 {{if .CSSURL}}@import url("{{.CSSURL}}");
 {{end}}{{if .ContentSrc}}@font-face {
   font-family: "{{.ContentFamily}}";
@@ -18,15 +18,13 @@
   --step--1: clamp(0.82rem, 0.74rem + 0.3vw, 0.95rem);
   --line: 1.6;
 
-  /* Cool utility palette: a river is for scanning, not lingering (pj keeps
-     the warm paper). ONE working accent, reserved for things that go
-     somewhere — titles and links; everything else stays quiet. */
+  /* Quiet colours, with one accent kept for titles and links. */
   --ink: #33373d;
   --bg: #f7f8fa;
   --muted: #6b7280;
   --rule: #e2e5ea;
-  --accent: #1e5f8a;         /* titles + links: the eye's latch */
-  --accent-visited: #64798c; /* already-clicked titles fade: free triage */
+  --accent: #1e5f8a;
+  --accent-visited: #64798c; /* titles already read fade */
   --link: var(--accent);
   --bad: #b3453f;
   --code-bg: #eef0f4;
@@ -41,8 +39,8 @@
     --link: var(--accent);
     --bad: #e08a85;
     --code-bg: #1e2228;
-{{end}}/* Theme resolution: user toggle (localStorage -> data-theme) beats config
-   default (baked data-theme) beats the OS. Absent attribute = auto. */
+{{end}}/* data-theme holds the reader's choice, or else the config's. Without it the
+   system decides. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
 {{template "darkTokens"}}  }
@@ -77,8 +75,7 @@ a { color: var(--link); }
 .nav button.themetoggle:hover { color: var(--accent); }
 .nav a.nav__current { color: var(--ink); font-weight: 600; }
 
-/* Explicit 600: the loaded webfont faces are 400/600; browser-default bold
-   (700) would force a synthesized face. */
+/* The fonts load in 400 and 600. The usual bold, 700, would be faked. */
 .page__title, .feeditem__title, strong, b, th { font-weight: 600; }
 
 .page__title { font-size: 1.4em; margin: 0.5em 0 0.9em; }
@@ -92,9 +89,7 @@ a { color: var(--link); }
 
 .feeditem__meta { font-size: var(--step--1); color: var(--muted); margin: 0 0 0.45em; }
 
-/* Publisher thematic breaks pass the structural policy (by design), but a
-   full-width rule inside a body would mimic the item separator. Render them
-   short, centered, dotted: clearly a break WITHIN a piece. */
+/* A rule within a story is short and dotted, unlike the ones between stories. */
 .feeditem__body hr { border: none; border-top: 1px dotted var(--rule); width: 25%; margin: 1.1em auto; }
 .feeditem__meta a { color: var(--muted); }
 .feeditem__section { text-transform: uppercase; letter-spacing: 0.05em; }
@@ -136,8 +131,7 @@ button.copy:hover { color: var(--ink); }
   margin: 0.4em 0; border-top: 1px dotted var(--bad); padding-top: 0.4em;
 }
 
-/* The health table is wider than a phone; scroll it sideways rather than
-   crushing columns (fluid design, still no breakpoints). */
+/* The health table is wider than a phone, so it scrolls sideways. */
 .health-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table.health { border-collapse: collapse; width: 100%; min-width: 44rem; font-family: var(--font-chrome); font-size: var(--step--1); }
 .health th, .health td { text-align: left; padding: 0.4em 0.6em; border-bottom: 1px solid var(--rule); vertical-align: top; }

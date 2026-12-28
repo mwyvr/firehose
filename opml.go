@@ -5,10 +5,8 @@ import (
 	"slices"
 )
 
-// OPML is the domain representation of the feed list for interchange
-// (export today; import is planned). Sections map to nested outline groups;
-// a feed in multiple sections is duplicated under each — lossless, and
-// truest to how firehose treats categories.
+// OPML is the feed list in the format feed readers exchange. Each section is a
+// group; a feed in several sections is in each group.
 type OPML struct {
 	XMLName xml.Name `xml:"opml"`
 	Version string   `xml:"version,attr"`
@@ -16,18 +14,17 @@ type OPML struct {
 	Body    OPMLBody `xml:"body"`
 }
 
-// OPMLHead carries document metadata.
+// OPMLHead holds the document's title.
 type OPMLHead struct {
 	Title string `xml:"title"`
 }
 
-// OPMLBody holds the top-level outlines.
+// OPMLBody holds the groups, and the feeds outside any.
 type OPMLBody struct {
 	Outlines []Outline `xml:"outline"`
 }
 
-// Outline is one OPML node: a section group (Children set) or a feed
-// (Type "rss", XMLURL set).
+// Outline is a group, with Children, or a feed, with an XMLURL.
 type Outline struct {
 	Text     string    `xml:"text,attr"`
 	Title    string    `xml:"title,attr,omitempty"`
@@ -36,13 +33,11 @@ type Outline struct {
 	Children []Outline `xml:"outline,omitempty"`
 }
 
-// BuildOPML assembles the OPML document for a config. Section groups are
-// emitted in output order (ALL and health outputs are not groups); feeds
-// matching no section land at the top level. A non-empty section name limits
-// the document to that one group.
+// BuildOPML lists cfg's feeds by section, in page order, then those in no section.
+// With a section name, it lists only that one.
 func BuildOPML(cfg *Config, section string) *OPML {
 	doc := &OPML{Version: "2.0", Head: OPMLHead{Title: "firehose feeds"}}
-	grouped := map[string]bool{} // feed URLs placed in at least one group
+	grouped := map[string]bool{} // URLs of feeds in at least one group
 
 	outputs := cfg.ToOutputs()
 	// The ALL river is every feed, so naming it asks for the full list.
@@ -73,7 +68,7 @@ func BuildOPML(cfg *Config, section string) *OPML {
 		}
 	}
 
-	// Feeds matching no section land at the top level (full export only).
+	// Feeds in no section.
 	if section == "" {
 		for _, fc := range cfg.Feeds {
 			if !grouped[fc.URL] {

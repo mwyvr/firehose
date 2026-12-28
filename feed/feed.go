@@ -1,27 +1,16 @@
-// Package feed fetches and converts syndication feeds.
+// Package feed fetches feeds and turns their entries into items.
 //
-// The fetch side is a bounded worker pool (Run) over per-feed fetches
-// (fetchOne); results flow to a single collector goroutine that performs ALL
-// database writes — the channel is the queue, and services need no mutexes.
-// Failure is per-feed and never escapes: panics become EPANIC, errors become
-// classified FeedUpdates feeding exponential backoff (1h doubling to a 24h
-// cap, reset by any successful contact including a 304).
+// Workers fetch several feeds at once; one goroutine does all the storing. A feed
+// that fails, or even panics, is recorded and retried later, after 1 hour, then 2,
+// up to 24. It never stops the others.
 //
-// Politeness is deliberate and layered: conditional GET, per-host
-// serialization, honest User-Agent (per-feed overrides are the operator's
-// explicit call), Accept and Accept-Language headers, a 10 MiB body cap,
-// and HTTP/1.1 only — CDN bot-mitigation fingerprints the h2 connection
-// itself, and a batch fetcher gains nothing from h2.
+// Fetching is polite: it asks only for changes, fetches one feed at a time from a
+// host, and says who it is. Each body goes through, in this order:
 //
-// The content pipeline order is LOAD-BEARING:
+//	strip and sanitize -> typography -> highlighting -> filters
 //
-//	select body -> Sanitize (strip, absolutize, structural policy)
-//	            -> NormalizeTypography -> Highlight -> keyword filters
-//
-// Sanitize establishes the invariants everything downstream assumes;
-// typography and highlighting never touch code; filters match what a reader
-// would see. Filters, strip selectors, and fetch overrides live only in
-// config and are overlaid onto DB-sourced feeds at the start of every Run.
+// Filters, selectors, and request overrides aren't in the cache; Run adds them to
+// the stored feeds from the config.
 package feed
 
 import (
@@ -36,39 +25,37 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// maxBodyBytes caps a feed response body. Politeness and self-protection: a
-// hostile or broken endpoint must not balloon memory.
+// maxBodyBytes is the most of a response that is read.
 const maxBodyBytes = 10 << 20 // 10 MiB
 
-// maxBackoff caps the exponential per-feed backoff.
+// maxBackoff is the longest wait after repeated failures.
 const maxBackoff = 24 * time.Hour
 
-// acceptHeader declares the wanted feed types on every fetch; Go sends no
-// Accept by default, which CDN bot-filters commonly reject.
+// acceptHeader goes with every request. Go sends none, which some CDNs reject.
 const acceptHeader = "application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5"
 
-// Fetcher runs one fetch pass over all due feeds.
+// Fetcher fetches the feeds that are due.
 type Fetcher struct {
-	Log   io.Writer // per-feed failure log (one line per failed feed); io.Discard when unset
+	Log   io.Writer // a line per failed feed; by default, nowhere
 	cfg   *firehose.Config
 	feeds firehose.FeedService
 	items firehose.ItemService
 
 	client *http.Client
 
-	// Now is injectable for tests (WTF-style testable time).
+	// Now can be replaced in tests.
 	Now func() time.Time
 
-	// Force ignores per-feed backoff gates: every feed is attempted now.
+	// Force fetches every feed, due or not.
 	Force bool
 
 	// Only, when set, is the URL of the one feed to fetch, due or not.
 	Only string
 
-	hostLocks sync.Map // host -> *sync.Mutex, when PerHostSerial
+	hostLocks sync.Map // host -> *sync.Mutex
 }
 
-// NewFetcher constructs a Fetcher over the given services.
+// NewFetcher returns a Fetcher.
 func NewFetcher(cfg *firehose.Config, feeds firehose.FeedService, items firehose.ItemService) *Fetcher {
 	return &Fetcher{
 		Log:    io.Discard,
@@ -80,18 +67,13 @@ func NewFetcher(cfg *firehose.Config, feeds firehose.FeedService, items firehose
 	}
 }
 
-// newHTTPClient builds the fetch client. HTTP/2 is disabled:
-// CDN bot-mitigation (Akamai notably) fingerprints the h2 connection itself
-// — SETTINGS frames, frame ordering — and resets streams from non-browser
-// clients (observed as "stream error ... INTERNAL_ERROR; received from
-// peer", e.g. cbc.ca). Headers cannot fix a protocol-layer fingerprint. A
-// batch fetcher making one serialized request per host gains nothing from
-// h2 multiplexing, so HTTP/1.1 removes the whole surface at zero cost.
+// newHTTPClient returns a client that speaks only HTTP/1.1. Some CDNs, cbc.ca's
+// among them, recognize Go's HTTP/2 and reset the connection.
 func newHTTPClient(fetch firehose.FetchConfig) *http.Client {
 	tr := &http.Transport{
 		Proxy:             http.ProxyFromEnvironment,
 		ForceAttemptHTTP2: false,
-		// A non-nil empty TLSNextProto map disables HTTP/2 entirely.
+		// This, empty but not nil, is how HTTP/2 is turned off.
 		TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{},
 	}
 	return &http.Client{
@@ -100,31 +82,24 @@ func newHTTPClient(fetch firehose.FetchConfig) *http.Client {
 	}
 }
 
-// result carries one feed's outcome from a worker to the collector. Failures
-// travel the same path as successes: a panicked feed is just a result with an
-// EPANIC status update and no items.
+// result is the outcome of one fetch, good or bad.
 type result struct {
 	feed  *firehose.Feed
 	items []*firehose.Item
 	upd   firehose.FeedUpdate
-	err   error // classified failure; logged, never persisted
+	err   error // for the log
 
-	wait    time.Duration // the site asked to be left alone this long
+	wait    time.Duration // the site asked for this long a wait
 	blocked bool          // stopped by Cloudflare, which tends to pass
 
 	replace bool            // items replace what is stored for the feed
 	listed  map[string]bool // identities in the document, when replacing
 }
 
-// Run fetches all due feeds (those not gated by backoff), fanning out to
-// cfg.Fetch.Concurrency workers and collecting all writes on this goroutine —
-// the single-writer invariant. It returns the first cache-write error
-// encountered; per-feed fetch/parse failures are not errors here, they are
-// recorded as feed health status.
+// Run fetches the feeds that are due and stores what they bring. A failed fetch is
+// recorded with the feed; the error returned is about storing.
 func (f *Fetcher) Run(ctx context.Context) error {
-	// Force fetches every feed now, ignoring backoff gates — the debugging
-	// escape hatch. Conditional requests still apply: unchanged feeds 304
-	// cheaply, so force is polite too.
+	// Force still sends conditional requests, so unchanged feeds cost little.
 	filter := firehose.FeedFilter{DueOnly: !f.Force}
 	if f.Only != "" {
 		filter = firehose.FeedFilter{URL: &f.Only}
@@ -137,11 +112,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 		return nil
 	}
 
-	// Overlay config-only fields onto the stored rows. The cache persists
-	// url/title/categories and fetch state; filters, strip selectors, and
-	// fetch overrides live only in config and MUST be merged here — the
-	// renderer does the same join (feedMeta). Without this overlay those
-	// features are silently inert against real (DB-sourced) feeds.
+	// The cache doesn't hold these settings, so add them to the stored feeds.
 	confByURL := f.cfg.FeedConfByURL()
 	for _, fd := range due {
 		if fc, ok := confByURL[fd.URL]; ok {
@@ -187,7 +158,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 		close(results)
 	}()
 
-	// Single-writer collector: ALL cache writes happen here.
+	// All storing happens here, on one goroutine.
 	var firstErr error
 	for res := range results {
 		if res.err != nil {
@@ -228,8 +199,7 @@ func (f *Fetcher) writeItems(ctx context.Context, res result) error {
 	return f.items.UpsertItems(ctx, res.items)
 }
 
-// CheckConfig validates the feed-level parts of the config that only this
-// package can check (strip selectors compile). Called by `firehose check`.
+// CheckConfig checks that the feeds' strip_selectors compile.
 func CheckConfig(cfg *firehose.Config) error {
 	for _, fc := range cfg.Feeds {
 		if _, err := compileStrip(fc.StripSelectors); err != nil {

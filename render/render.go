@@ -1,21 +1,9 @@
-// Package render turns cached items into the static site.
+// Package render turns stored items into the static site: a page per output, their
+// Atom feeds, the health page, and the stylesheet, script, and icons.
 //
-// One renderer pass (RenderAll) produces every configured river page, the
-// unlinked firehose.html health page, and the assets. Output is
-// deterministic for a given cache state — absolute timestamps in markup
-// (river.js humanizes at VIEW time), stable ordering, content-derived item
-// anchors that survive cache rebuilds — and every file is written atomically
-// (temp+rename, world-readable 0644/0755 by design: the output is public
-// web content served by a different user).
-//
-// Presentation follows the one-voice rules: excerpts prefer a feed-provided
-// summary, truncate the parsed tree (never a serialized string) and
-// re-sanitize, and drop code blocks; theme resolution is user toggle over
-// config default over OS preference, applied to tokens and the chroma
-// palette alike.
-//
-// Check dry-runs every template against synthetic fixtures so a broken
-// template fails `firehose check`, not a live run.
+// The same items always make the same pages. Times are written out in full
+// (river.js makes them relative in the browser), and each story's anchor comes from
+// its own identity, so it survives a rebuilt cache.
 package render
 
 import (
@@ -33,12 +21,10 @@ import (
 //go:embed templates/*.tmpl assets/*
 var embedded embed.FS
 
-// timeDisplay is the deterministic meta-line format: absolute, in the
-// configured location. Relative times ("3h ago") would change every run and
-// break the byte-identical no-change property.
+// timeDisplay shows the full time. "3h ago" would change the page at every run.
 const timeDisplay = "Jan 2, 2006 15:04"
 
-// Renderer renders all outputs for one run.
+// Renderer writes the site for one run.
 type Renderer struct {
 	cfg   *firehose.Config
 	items firehose.ItemService
@@ -47,16 +33,14 @@ type Renderer struct {
 	river  *template.Template
 	health *template.Template
 
-	// css is a text/template on purpose: the stylesheet is not HTML, and
-	// html/template's CSS-context escaping would mangle font URLs (the
-	// ampersands in a Google Fonts query string).
+	// css is a text/template because html/template would mangle the font address.
 	css *ttemplate.Template
 
-	// Now is injectable for tests.
+	// Now can be replaced in tests.
 	Now func() time.Time
 }
 
-// New constructs a Renderer, parsing the embedded templates.
+// New parses the templates and returns a Renderer.
 func New(cfg *firehose.Config, items firehose.ItemService, feeds firehose.FeedService) (*Renderer, error) {
 	r := &Renderer{cfg: cfg, items: items, feeds: feeds, Now: time.Now}
 	var err error
@@ -80,14 +64,13 @@ func New(cfg *firehose.Config, items firehose.ItemService, feeds firehose.FeedSe
 	return r, nil
 }
 
-// feedMeta joins the stored feed row with its config block for scope
-// resolution and source attribution.
+// feedMeta is what rendering an item needs to know of its feed.
 type feedMeta struct {
 	title string
 	conf  firehose.FeedConf
 }
 
-// RenderAll renders every output (rivers + health) plus the shared assets.
+// RenderAll writes the whole site.
 func (r *Renderer) RenderAll(ctx context.Context) error {
 	if err := r.writeAssets(); err != nil {
 		return err
@@ -128,7 +111,7 @@ func outputTitle(o *firehose.Output) string {
 	return cmp.Or(o.Title, o.Name)
 }
 
-// feedMeta maps stored feed IDs to their title and config block.
+// feedMeta returns the feedMeta of every stored feed, by ID.
 func (r *Renderer) feedMeta(ctx context.Context) (map[int64]feedMeta, error) {
 	stored, _, err := r.feeds.FindFeeds(ctx, firehose.FeedFilter{})
 	if err != nil {
@@ -142,8 +125,7 @@ func (r *Renderer) feedMeta(ctx context.Context) (map[int64]feedMeta, error) {
 	return meta, nil
 }
 
-// themeAttr is the baked data-theme value: empty for auto (media query
-// decides), the theme name when config forces one.
+// themeAttr is the theme the config forces, or "" to follow the reader's system.
 func (r *Renderer) themeAttr() string {
 	if t := r.cfg.Settings.Theme; t == "light" || t == "dark" {
 		return t
@@ -151,5 +133,5 @@ func (r *Renderer) themeAttr() string {
 	return ""
 }
 
-// siteTitle is the fixed site name shown in every page header.
+// siteTitle starts the title of every page.
 const siteTitle = "firehose"

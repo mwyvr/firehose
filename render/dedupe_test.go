@@ -45,17 +45,15 @@ func dtMeta() (map[int64]feedMeta, map[int64]int) {
 	return meta, map[int64]int{1: 0, 2: 1, 3: 2}
 }
 
-// TestDedupeBCGovScenario pins the motivating case: one release carried by
-// three ministry feeds renders once, attributed to the earliest carrier,
-// with the others in "also via" (config order).
+// A real case: three ministries' feeds carry one release.
 func TestDedupeBCGovScenario(t *testing.T) {
 	meta, order := dtMeta()
 	release := "https://news.gov.bc.ca/releases/2026EMCR0042-001"
 	items := []*firehose.Item{
-		dtItem(3, release+"?utm_source=rss", false, 0),     // EMCR echo, newest
-		dtItem(2, release, false, time.Hour),               // MoTT echo
-		dtItem(1, release, false, 2*time.Hour),             // origin: earliest
-		dtItem(2, "https://b.example/only-mott", false, 0), // unrelated survives
+		dtItem(3, release+"?utm_source=rss", false, 0), // newest
+		dtItem(2, release, false, time.Hour),
+		dtItem(1, release, false, 2*time.Hour),             // earliest
+		dtItem(2, "https://b.example/only-mott", false, 0), // another story
 	}
 	kept, also := dedupeItems(items, meta, order)
 	if len(kept) != 2 {

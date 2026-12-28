@@ -7,8 +7,8 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// Check dry-runs every template against a synthetic fixture so a broken
-// template fails `firehose check`, not a live run.
+// Check renders every template with made-up data, so that a broken one fails
+// `firehose check` rather than a run.
 func (r *Renderer) Check() error {
 	full := true
 	fixtureOut := &firehose.Output{Name: "check", File: "check.html", Title: "Check", InNav: true, ReadingTime: &full}

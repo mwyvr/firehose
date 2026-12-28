@@ -7,72 +7,63 @@ import (
 	"time"
 )
 
-// BodyScope is a rendering scope for item bodies, resolved three-tier
-// (settings -> output -> feed).
+// BodyScope is how much of a story a page shows.
 type BodyScope string
 
 const (
-	BodyTitle         BodyScope = "title"          // headline only
-	BodyExcerpt       BodyScope = "excerpt"        // excerpt + title-link
-	BodyFull          BodyScope = "full"           // full feed body, always expanded
-	BodyExcerptExpand BodyScope = "excerpt+expand" // excerpt + collapsed full body (<details>)
+	BodyTitle         BodyScope = "title"
+	BodyExcerpt       BodyScope = "excerpt"
+	BodyFull          BodyScope = "full"
+	BodyExcerptExpand BodyScope = "excerpt+expand" // excerpt, with the full text behind "Read more"
 )
 
-// ExcerptImage controls whether the lead image survives into an excerpt.
+// ExcerptImage is whether an excerpt shows the story's lead image.
 type ExcerptImage string
 
 const (
-	ExcerptImageLead ExcerptImage = "lead" // keep first image, lazy, capped height
-	ExcerptImageNone ExcerptImage = "none" // drop images from the excerpt
+	ExcerptImageLead ExcerptImage = "lead"
+	ExcerptImageNone ExcerptImage = "none"
 )
 
-// AtomScope is how much of each story a page's Atom feed carries, resolved
-// three-tier like BodyScope.
+// AtomScope is how much of a story an Atom feed carries.
 type AtomScope string
 
 const (
-	AtomNone    AtomScope = "none"    // page: no feed; feed: left out of them
-	AtomTitle   AtomScope = "title"   // headline only
-	AtomExcerpt AtomScope = "excerpt" // excerpt
-	AtomFull    AtomScope = "full"    // excerpt and full text
+	AtomNone    AtomScope = "none" // for a page, no Atom feed; for a feed, left out of them
+	AtomTitle   AtomScope = "title"
+	AtomExcerpt AtomScope = "excerpt"
+	AtomFull    AtomScope = "full" // excerpt and full text
 )
 
-// Output is one rendered river page (a section, or the ALL river, or the
-// unlinked health page). Sections are not a special HTML type — an Output is
-// the same template rendered against a different ItemFilter. The only
-// section-aware element on a page is the nav strip, which is data-driven from
-// the set of Outputs.
+// Output is one page: a section, the ALL river, or the health page.
 type Output struct {
-	Name  string // stable identifier ("gov", "all")
-	File  string // output filename ("gov.html", "index.html")
-	Title string // page <h1> ("Government & EM")
+	Name  string
+	File  string
+	Title string // heading and menu entry
 
-	// Categories selects which items appear. ["*"] (or empty) is the ALL river.
+	// Categories selects the items shown. Empty or "*" shows all.
 	Categories []string
 
-	// Per-output overrides: these win over settings. A feed can override Body
-	// and ExcerptImage in turn, but not ReadingTime.
+	// These win over settings. A feed can override all but ReadingTime.
 	Body         BodyScope
 	ExcerptImage ExcerptImage
 	ReadingTime  *bool
 
-	// Atom is resolved from settings already; a feed can still override it.
+	// Atom is never empty: ToOutputs falls back to the one in settings.
 	Atom AtomScope
 
 	// AtomItems is the most stories the Atom feed carries; 0 is no limit.
 	AtomItems int
 
-	// InNav controls whether this output appears in the cross-page nav strip.
-	// The firehose.html health page sets this false — generated every run, but
-	// unlinked to the "public" nav. There is no security in this scheme.
+	// InNav puts the page in the menu. The health page is left out, which hides it
+	// from nobody who knows its name.
 	InNav bool
 
-	// Health marks the special firehose.html output, rendered from feed
-	// health state rather than the item river.
+	// Health marks the health page.
 	Health bool
 }
 
-// IsAll reports whether this output is the ALL river (empty or "*" categories).
+// IsAll reports whether the page shows every category.
 func (o *Output) IsAll() bool {
 	if len(o.Categories) == 0 {
 		return true
@@ -80,8 +71,8 @@ func (o *Output) IsAll() bool {
 	return slices.Contains(o.Categories, "*")
 }
 
-// AtomFile is the page's Atom feed, relative to output_dir: its own name with
-// the extension .xml. Empty when it has none.
+// AtomFile is the page's Atom feed, relative to output_dir: the page's own name
+// with the extension .xml. It is "" if the page has none.
 func (o *Output) AtomFile() string {
 	if o.Health || o.Atom == AtomNone || o.Atom == "" {
 		return ""
@@ -94,8 +85,7 @@ func atomFile(page string) string {
 	return strings.TrimSuffix(page, filepath.Ext(page)) + ".xml"
 }
 
-// Filter builds the ItemFilter for this output given the display-window cutoff
-// (items published before since are excluded).
+// Filter selects the page's items published at or after since.
 func (o *Output) Filter(since time.Time) ItemFilter {
 	f := ItemFilter{Since: since}
 	if !o.IsAll() {

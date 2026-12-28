@@ -61,7 +61,7 @@ func TestFarFutureDateDoesNotFailRuns(t *testing.T) {
 	cfg := writeLocalConfig(t, dir, "")
 	runLocal(t, cfg)
 
-	// A cache poisoned by an earlier build heals.
+	// A cache from before the fix heals itself.
 	withCache(t, dir, func(db *sqlite.DB) {
 		if _, err := db.Exec(`UPDATE item SET published = '10000-01-01 04:00:00 +0000 UTC'`); err != nil {
 			t.Fatal(err)

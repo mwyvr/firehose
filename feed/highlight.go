@@ -15,18 +15,16 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// highlightFormatter emits class-based markup (no inline colors), so the
-// stylesheet — which knows about light and dark mode — owns the palette.
+// highlightFormatter writes classes, not colours, so the stylesheet can offer light
+// and dark.
 var highlightFormatter = chromahtml.New(chromahtml.WithClasses(true))
 
 // highlightBudget limits the time spent highlighting one feed document. Some
 // lexers slow down quadratically on some input.
 const highlightBudget = 5 * time.Second
 
-// highlight applies syntax highlighting to code blocks that declare a
-// language (class="language-x" / "lang-x"); undeclared code stays plain.
-// Toggleable via settings.highlight. Time taken comes off budget; once that is
-// spent, code stays plain.
+// highlight colours code blocks that declare their language. It subtracts the time
+// it takes from budget; once that is spent, code stays plain.
 func highlight(fragment string, budget *time.Duration) string {
 	if !strings.Contains(fragment, "language-") && !strings.Contains(fragment, "lang-") {
 		return fragment
@@ -37,8 +35,7 @@ func highlight(fragment string, budget *time.Duration) string {
 	}
 	var buf bytes.Buffer
 	for _, n := range nodes {
-		// A code block is commonly a fragment ROOT, not a descendant; handle
-		// the root case explicitly (parents handle the descendant case).
+		// The code block may be the whole fragment, with no parent to visit it from.
 		if n.Type == html.ElementNode && n.DataAtom == atom.Pre {
 			if repl := highlightPre(n, budget); repl != nil {
 				for _, r := range repl {
@@ -72,14 +69,13 @@ func highlightTree(n *html.Node, budget *time.Duration) {
 				}
 				n.RemoveChild(c)
 			}
-			continue // never descend into pre
+			continue
 		}
 		highlightTree(c, budget)
 	}
 }
 
-// highlightPre returns replacement nodes for a <pre> whose code child
-// declares a known language, or nil to leave the block untouched (plain).
+// highlightPre returns what to replace a <pre> with, or nil to leave it as it is.
 func highlightPre(pre *html.Node, budget *time.Duration) []*html.Node {
 	code := firstElementChild(pre)
 	if code == nil || code.DataAtom != atom.Code {
@@ -98,7 +94,7 @@ func highlightPre(pre *html.Node, budget *time.Duration) []*html.Node {
 	}
 	lexer := lexers.Get(lang)
 	if lexer == nil {
-		return nil // declared but unknown: stay plain, never guess
+		return nil // an unknown language stays plain
 	}
 
 	if *budget <= 0 {
@@ -114,7 +110,7 @@ func highlightPre(pre *html.Node, budget *time.Duration) []*html.Node {
 		return nil
 	}
 	var out bytes.Buffer
-	// Style argument is required by the API but unused with class output.
+	// The style is required, but unused when writing classes.
 	if err := highlightFormatter.Format(&out, styles.Fallback, iterator); err != nil || timed.expired {
 		return nil
 	}

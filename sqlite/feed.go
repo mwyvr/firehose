@@ -9,11 +9,11 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// categorySep joins a feed's categories in a single TEXT column. Newline is
-// safe: categories are short tokens that never contain it.
+// categorySep joins a feed's categories in one column. Config validation keeps line
+// breaks out of them.
 const categorySep = "\n"
 
-// decodeCategories splits the stored newline-joined list.
+// decodeCategories splits a stored list.
 func decodeCategories(s string) []string {
 	if s == "" {
 		return nil
@@ -21,17 +21,17 @@ func decodeCategories(s string) []string {
 	return strings.Split(s, categorySep)
 }
 
-// FeedService is the SQLite-backed firehose.FeedService.
+// FeedService implements firehose.FeedService.
 type FeedService struct {
 	db *DB
 }
 
-// NewFeedService constructs a FeedService over db.
+// NewFeedService returns a FeedService using db.
 func NewFeedService(db *DB) *FeedService { return &FeedService{db: db} }
 
 var _ firehose.FeedService = (*FeedService)(nil)
 
-// FindFeeds returns feeds matching filter and the total count (ignoring offset/limit).
+// FindFeeds implements firehose.FeedService.
 func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter) ([]*firehose.Feed, int, error) {
 	var (
 		where []string
@@ -49,8 +49,7 @@ func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter)
 		where = append(where, "(next_earliest IS NULL OR next_earliest <= ?)")
 		args = append(args, time.Now().UTC())
 	}
-	// Category filter is applied in Go after decode, since it is a joined TEXT
-	// column; feed counts are tiny so this is fine.
+	// Categories share a column, so match them here.
 
 	q := `SELECT id, url, canonical_url, settings_key, title, categories, etag, last_modified,
 	             fail_count, last_status, last_error, last_success, last_fetched, next_earliest, asked_interval
@@ -86,7 +85,7 @@ func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter)
 	return feeds, total, nil
 }
 
-// FindFeedByURL returns the feed with the given URL or an ENOTFOUND error.
+// FindFeedByURL implements firehose.FeedService.
 func (s *FeedService) FindFeedByURL(ctx context.Context, url string) (*firehose.Feed, error) {
 	feeds, _, err := s.FindFeeds(ctx, firehose.FeedFilter{URL: &url})
 	if err != nil {
@@ -98,11 +97,8 @@ func (s *FeedService) FindFeedByURL(ctx context.Context, url string) (*firehose.
 	return feeds[0], nil
 }
 
-// SyncFeeds reconciles the configured feed set into the cache: inserts new
-// feeds, updates categories/config on existing ones (matched by URL), and
-// deletes feeds no longer configured (cascading their items). Fetch-state
-// columns on existing feeds are preserved, including when the config is
-// updated to the address a feed redirected to.
+// SyncFeeds implements firehose.FeedService. A feed keeps its fetch state, even
+// when its configured URL changes to the address it redirected to.
 func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -110,7 +106,7 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Existing feeds currently in the cache: URL -> remembered redirect target.
+	// Stored feeds: URL -> remembered redirect target.
 	existing := map[string]string{}
 	var stored []string // the same URLs, oldest row first
 	rows, err := tx.QueryContext(ctx, `SELECT url, canonical_url FROM feed ORDER BY id`)
@@ -136,9 +132,8 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 		configured[f.URL] = true
 	}
 
-	// A config updated to a feed's redirect target is the same feed at its new
-	// address: rename the row so its items and fetch state carry over. When
-	// several feeds moved to one address, the oldest row takes it.
+	// A URL changed to the feed's redirect target is still the same feed, so rename
+	// the row. If several feeds moved to one address, the oldest row takes it.
 	for _, old := range stored {
 		canonical := existing[old]
 		if configured[old] || !configured[canonical] {
@@ -159,10 +154,8 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 	for _, f := range feeds {
 		cats := strings.Join(f.Categories, categorySep)
 		if _, ok := existing[f.URL]; ok {
-			// Update only config-derived columns; preserve fetch state. Title
-			// is overwritten only when config provides an override — an empty
-			// config title must not erase the feed's self-reported title
-			// stored by the fetcher.
+			// Leave the fetch state alone, and the title too unless the config sets one:
+			// the stored title is the feed's own.
 			if f.Title != "" {
 				if _, err := tx.ExecContext(ctx,
 					`UPDATE feed SET title = ?, categories = ? WHERE url = ?`,
@@ -188,7 +181,7 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 		}
 	}
 
-	// Delete feeds no longer configured; items cascade.
+	// Remove feeds no longer configured; their items go with them.
 	for u := range existing {
 		if !configured[u] {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM feed WHERE url = ?`, u); err != nil {
@@ -203,7 +196,7 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 	return nil
 }
 
-// UpdateFeed applies fetch/health state. Nil fields in upd are left unchanged.
+// UpdateFeed implements firehose.FeedService.
 func (s *FeedService) UpdateFeed(ctx context.Context, id int64, upd firehose.FeedUpdate) (*firehose.Feed, error) {
 	var (
 		set  []string

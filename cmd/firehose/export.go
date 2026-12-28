@@ -11,8 +11,7 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// runExport writes the feed list as OPML to stdout. Document assembly is
-// domain logic (firehose.BuildOPML); this is flags and encoding only.
+// runExport prints the feed list as OPML.
 func runExport(configPath string, args []string) error {
 	fs := flag.NewFlagSet("export", flag.ContinueOnError)
 	section := fs.String("section", "", "export only this section (output name)")

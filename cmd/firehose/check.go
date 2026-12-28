@@ -7,6 +7,8 @@ import (
 	"github.com/mwyvr/firehose/render"
 )
 
+// runCheck validates the config and tries the templates. The systemd unit runs it
+// first, so it needs neither the network nor the cache.
 func runCheck(configPath string) error {
 	cfg, err := loadAndReport(configPath)
 	if err != nil {
@@ -33,9 +35,3 @@ func runCheck(configPath string) error {
 		verdict, len(cfg.Feeds), len(cfg.Outputs), cfg.Location)
 	return nil
 }
-
-// runTest fetches and diagnoses a single feed URL, verbosely: redirect chain,
-// status, headers, parse result, first-item analysis, and — when parsing
-// fails — a body snippet, because a CDN block page is HTML and seeing it ends
-// the mystery. No cache interaction. Config is optional: fetch politeness
-// settings are used when the config loads, built-in defaults otherwise.

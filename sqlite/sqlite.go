@@ -1,7 +1,6 @@
-// Package sqlite implements the firehose cache using the pure-Go (no cgo)
-// SQLite driver, modernc.org/sqlite, for portability reasons across various
-// Linux architectures. The cache holds dedupe keys, conditional-GET validators,
-// retention data, and feed-health state — never read state.
+// Package sqlite is firehose's cache, in SQLite without cgo. It remembers items,
+// and how fetching each feed went. It is safe to delete: the next run rebuilds it
+// from what the feeds still list.
 package sqlite
 
 import (
@@ -24,21 +23,17 @@ import (
 //go:embed migration/*.sql
 var migrationFS embed.FS
 
-// driverName is the modernc.org/sqlite driver registration name.
+// driverName is what modernc.org/sqlite registers itself as.
 const driverName = "sqlite"
 
-// DB wraps a *sql.DB with firehose-specific open/migrate behavior. It also
-// carries the display *time.Location so times read back from the cache are
-// interpreted consistently (SQLite has no native tz; we store UTC and present
-// in the configured location at render time).
+// DB is the cache database. Times are stored in UTC and read back in loc.
 type DB struct {
 	*sql.DB
 	dsn string
 	loc *time.Location
 }
 
-// NewDB constructs a DB for the SQLite file at dsn. loc is the display location
-// used when scanning timestamps. Call Open to connect and migrate.
+// NewDB returns a DB for the file dsn. Call Open before using it.
 func NewDB(dsn string, loc *time.Location) *DB {
 	if loc == nil {
 		loc = time.UTC
@@ -46,15 +41,13 @@ func NewDB(dsn string, loc *time.Location) *DB {
 	return &DB{dsn: dsn, loc: loc}
 }
 
-// Open connects to the database, applies pragmas, and runs migrations. It is
-// safe to call once at startup.
+// Open connects to the database and brings its schema up to date.
 func (db *DB) Open(ctx context.Context) error {
 	if db.dsn == "" {
 		return firehose.Errorf(firehose.EINVALID, "sqlite: empty dsn")
 	}
 
-	// modernc treats a DSN without a "file:" prefix as a literal filename, so
-	// query parameters (and ":memory:") only work in URI form.
+	// Only the "file:" form takes the parameters added below.
 	dsn := db.dsn
 	if !strings.HasPrefix(dsn, "file:") {
 		// A plain path: keep these from being read as URI syntax.
@@ -75,11 +68,8 @@ func (db *DB) Open(ctx context.Context) error {
 	}
 	db.DB = sqlDB
 
-	// A single writer is plenty for a batch job and avoids WAL write
-	// contention with the pure-Go driver. Pinning the connection (idle count 1,
-	// no idle timeout) also keeps a ":memory:" database alive: database/sql may
-	// otherwise close an idle connection and reopen a fresh one, silently
-	// discarding an in-memory schema between operations.
+	// One connection is enough, and avoids lock contention. Keeping it open also
+	// keeps a ":memory:" database, which vanishes with its last connection.
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 	db.SetConnMaxIdleTime(0)
@@ -95,8 +85,7 @@ func (db *DB) Open(ctx context.Context) error {
 	return nil
 }
 
-// migrate applies any embedded migrations not yet recorded, in filename order.
-// A minimal schema_migrations table records applied files by name.
+// migrate applies the migrations not yet recorded in schema_migrations, in order.
 func (db *DB) migrate(ctx context.Context) error {
 	if _, err := db.ExecContext(ctx,
 		`CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -149,7 +138,7 @@ func (db *DB) migrate(ctx context.Context) error {
 	return nil
 }
 
-// migrationNames lists embedded migration files in lexical (apply) order.
+// migrationNames lists the migrations in the order to apply them.
 func migrationNames() ([]string, error) {
 	entries, err := fs.ReadDir(migrationFS, "migration")
 	if err != nil {
@@ -165,7 +154,7 @@ func migrationNames() ([]string, error) {
 	return names, nil
 }
 
-// nullTime converts a *time.Time to a driver-friendly value (UTC or NULL).
+// nullTime is t in UTC, or NULL.
 func nullTime(t time.Time) any {
 	if t.IsZero() {
 		return nil
@@ -173,7 +162,7 @@ func nullTime(t time.Time) any {
 	return t.UTC()
 }
 
-// explainOpenError helps to narrow down certain common causes
+// explainOpenError adds a hint to the common failures.
 func explainOpenError(dsn string, err error) string {
 	msg := err.Error()
 	if !strings.Contains(msg, "unable to open database file") &&
@@ -192,8 +181,7 @@ func explainOpenError(dsn string, err error) string {
 		user, dir)
 }
 
-// scanTime reads a nullable timestamp column into a time.Time in db.loc,
-// returning the zero time for NULL.
+// scanTime is a stored time in the display zone, or zero for NULL.
 func (db *DB) scanTime(src sql.NullTime) time.Time {
 	if !src.Valid {
 		return time.Time{}
@@ -201,8 +189,7 @@ func (db *DB) scanTime(src sql.NullTime) time.Time {
 	return src.Time.In(db.loc)
 }
 
-// page applies offset/limit to a result slice. Filters here run partly in Go
-// (categories are a joined TEXT column), so paging happens after filtering.
+// page applies offset and limit to s.
 func page[T any](s []T, offset, limit int) []T {
 	if offset < 0 {
 		offset = 0

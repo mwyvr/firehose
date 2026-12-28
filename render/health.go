@@ -17,7 +17,7 @@ import (
 type healthRow struct {
 	Title        string
 	URL          string
-	Categories   string // pre-joined, subtle section reminder
+	Categories   string
 	Status       string
 	Reason       string // why the last fetch failed, or why nothing shows
 	FailCount    int
@@ -25,11 +25,11 @@ type healthRow struct {
 	LastSuccess  timeCell
 	NextEarliest timeCell
 	Shown        int // items in this feed's display window, up to max_items
-	Cached       int // items in the cache (within retention)
+	Cached       int // items stored
 	Erroring     bool
 	Quiet        bool
 	Asks         string // time between fetches the feed asks for, if longer than it gets
-	MovedTo      string // redirect target, when it differs from the configured URL
+	MovedTo      string // where a redirect led
 }
 
 type healthView struct {
@@ -41,11 +41,11 @@ type healthView struct {
 	Feeds       []healthRow
 }
 
-// quietAfter marks a feed quiet when it has fetched fine but produced nothing
-// new for this long.
+// quietAfter is how long a working feed may bring nothing new before it is marked
+// quiet.
 const quietAfter = 7 * 24 * time.Hour
 
-// renderHealth renders the unlinked firehose.html from feed state.
+// renderHealth writes the health page, firehose.html.
 func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav []navLink) error {
 	stored, _, err := r.feeds.FindFeeds(ctx, firehose.FeedFilter{})
 	if err != nil {
@@ -121,12 +121,11 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 	return atomicWrite(filepath.Join(r.cfg.Settings.OutputDir, out.File), buf.Bytes())
 }
 
-// timeCell renders an operational timestamp as a <time datetime> so the
-// client-side humanizer ("3 min ago") can act on the health page too. Zero
-// times render a plain em dash.
+// timeCell is a time as the health page shows it. river.js turns it into "3 min
+// ago".
 type timeCell struct {
 	Display string
-	ISO     string // empty for "—"
+	ISO     string // empty if there is no time to show
 }
 
 func cellMaybe(t time.Time, loc *time.Location) timeCell {
@@ -139,9 +138,8 @@ func cellMaybe(t time.Time, loc *time.Location) timeCell {
 	}
 }
 
-// WriteFallbackHealth writes a minimal failure page using only Sprintf so it
-// works even when the templating layer is what broke. Used by the top-level panic
-// handler.
+// WriteFallbackHealth writes a bare failure page after a panic. It uses no
+// templates, since they may be what broke.
 func WriteFallbackHealth(outputDir, msg, stack string) error {
 	body := fmt.Sprintf(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>firehose :: run failed</title></head>

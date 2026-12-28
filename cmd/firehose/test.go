@@ -12,6 +12,8 @@ import (
 	"github.com/mwyvr/firehose/feed"
 )
 
+// runTest fetches one feed and prints all it can learn, including the start of a
+// body that isn't a feed, as that is often a block page. It works without a config.
 func runTest(ctx context.Context, configPath string, args []string) error {
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
 	ua := fs.String("ua", "", "override User-Agent for this probe")
@@ -142,5 +144,3 @@ func printIf(k, v string) {
 		fmt.Printf("%s: %s\n", k, v)
 	}
 }
-
-// OPML structures (stdlib encoding/xml; export only — import is later).

@@ -1,15 +1,12 @@
-// firehose client JS: read-position marker + clipboard copy. Progressive
-// enhancement only — the page is fully functional without it.
+// Extras for the pages, which work without them: the "you were here" marker, the
+// theme button, relative times, and copy buttons.
 (function () {
-  // Read marker: remember the newest item seen; on return, mark where the
-  // river's head was last visit. Read state is a scroll position.
+  // Mark the story that was at the top on the last visit.
   try {
     var key = "firehose:" + location.pathname;
     var last = localStorage.getItem(key);
     var first = document.querySelector("article[id]");
-    // Draw the high-water mark only when there is water above it: if the
-    // stored anchor IS the current top item, nothing is new — a marker
-    // above item 1 is noise, not information.
+    // If it still is, nothing is new and there is nothing to mark.
     if (last && first && last !== first.id) {
       var el = document.getElementById(last);
       if (el) {
@@ -20,11 +17,11 @@
       }
     }
     if (first) localStorage.setItem(key, first.id);
-  } catch (e) { /* storage unavailable; fine */ }
+  } catch (e) { /* no storage: no marker */ }
 
-
-  // Theme toggle: user choice > config default > OS. The head applied any
-  // stored choice pre-paint; this cycles auto -> light -> dark and persists.
+  // The theme button goes from auto to light to dark. The reader's choice wins
+  // over the config's, which wins over the system's. A script in the page's head
+  // applies it before anything is drawn.
   try {
     var KEY = "firehose:theme";
     var rootEl = document.documentElement;
@@ -62,11 +59,8 @@
     }
   } catch (e) { /* cosmetic only */ }
 
-  // Humanized times, computed at VIEW time: only the browser knows "now".
-  // Relative times baked into static HTML would start lying within the hour;
-  // the generated markup stays absolute (and deterministic), and no-JS
-  // readers keep it. Under a week: relative; older: the absolute date is the
-  // better scanning label anyway. Hover always shows the absolute time.
+  // Turn times from the last week into "3h ago". The page can't say that itself,
+  // as it would soon be wrong. Hovering shows the full time.
   try {
     var times = document.querySelectorAll("time[datetime]");
     var now = Date.now();
@@ -75,7 +69,7 @@
       var d = new Date(t.getAttribute("datetime"));
       if (isNaN(d.getTime())) continue;
       var s = Math.floor((now - d.getTime()) / 1000);
-      if (s < 0) continue; // future-dated publisher clock: leave absolute
+      if (s < 0) continue; // a date in the future: leave it
       var label = null;
       if (s < 60) label = "just now";
       else if (s < 3600) label = Math.floor(s / 60) + " min ago";
@@ -88,9 +82,8 @@
     }
   } catch (e) { /* cosmetic only */ }
 
-  // Clipboard copy buttons (URL / Markdown). navigator.clipboard exists only
-  // in secure contexts (https, or localhost) — a LAN hostname over plain http
-  // is not one — so fall back to the textarea/execCommand path there.
+  // Copy buttons. navigator.clipboard needs https or localhost; elsewhere, as on
+  // a home network, copy from a hidden text box.
   function copyText(t) {
     if (navigator.clipboard && window.isSecureContext) {
       return navigator.clipboard.writeText(t);

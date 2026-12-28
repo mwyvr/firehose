@@ -12,11 +12,8 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// normalizeTypography applies firehose's "one voice" intent to text: straight
-// quotes become curly, "--"/"---" become em dashes, "..." becomes an
-// ellipsis. It operates on text nodes only and never descends into <pre> or
-// <code> — the cross-cutting rule; curling a quote inside a program corrupts
-// it. Toggleable via settings.typography.
+// normalizeTypography turns straight quotes, dashes typed as "--", and "..." into
+// proper ones. It leaves code alone.
 func normalizeTypography(fragment string) string {
 	if fragment == "" {
 		return fragment
@@ -69,11 +66,8 @@ func normalizeNode(n *html.Node, prev *rune) {
 	}
 }
 
-// smartenAfter performs the character-level substitutions on a single text run.
-// Quote direction: opening after start-of-run, whitespace, an opening
-// bracket/dash, or an opening quote of the other kind; closing otherwise. An
-// apostrophe between letters is always a right single quote.
-// prev is the character the run follows, 0 at the start of a block.
+// smartenAfter does it for one run of text. prev is the character before it, or 0
+// at the start of a block. An apostrophe between letters is always a right quote.
 func smartenAfter(prev rune, s string) string {
 	s = strings.ReplaceAll(s, "...", "\u2026")
 	s = strings.ReplaceAll(s, "---", "\u2014")

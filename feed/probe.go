@@ -12,74 +12,69 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// Probe is the result of a diagnostic single-feed fetch (`firehose test`).
-// It ignores the cache entirely: no conditional headers, nothing written.
+// Probe is what `firehose test` learned about a feed. It doesn't touch the cache.
 type Probe struct {
 	RequestURL     string
 	FinalURL       string
-	Hops           []ProbeHop // redirect chain, in order
-	ChainPermanent bool       // every hop 301/308: a real fetch would persist FinalURL
-	Timezone       string     // zone assumed for zoneless rescued dates
+	Hops           []ProbeHop
+	ChainPermanent bool   // every one permanent, so a fetch would remember FinalURL
+	Timezone       string // for dates without a zone
 
 	Status       int
-	Proto        string // negotiated protocol (expect HTTP/1.1 by design)
+	Proto        string // HTTP/1.1, by design
 	ContentType  string
 	ETag         string
 	LastModified string
 	Server       string
 	BodyBytes    int
-	BodySnippet  string // first bytes of an unparseable body (block pages!)
+	BodySnippet  string // start of a body that didn't parse; often a block page
 
 	FeedType    string
 	FeedVersion string
 	FeedTitle   string
 	ItemCount   int
 	Asks        string // time between fetches the feed asks for, if over an hour
-	// Date visibility: how every item's published time resolved. Unparsed
-	// items are dated by their first fetch, which the probe says at onboarding.
+	// How the entries' dates were found. Undated ones get the time of their first
+	// fetch.
 	DatesFeed     int
 	DatesRescued  int
 	DatesUnparsed int
 	First         *ProbeItem
 }
 
-// ProbeHop is one redirect in the chain.
+// ProbeHop is one redirect.
 type ProbeHop struct {
 	Status int
 	To     string
 }
 
-// ProbeItem is the analysis of the first item, run through the same
-// sanitize/inference pipeline the fetcher uses.
+// ProbeItem describes the first entry, processed as a fetch would.
 type ProbeItem struct {
 	Title         string
 	Link          string
 	GUID          string
 	Published     time.Time
 	PublishedTier string // DateFromFeed | DateRescued | DateNone
-	PublishedRaw  string // verbatim raw date string (diagnostics)
-	FullContent   bool   // content:encoded present
+	PublishedRaw  string // as the feed wrote it
+	FullContent   bool   // the feed sent the whole story
 	Words         int
 	LeadImage     string
 }
 
-// snippetLen bounds the body preview shown for unparseable responses.
+// snippetLen is how much of an unreadable body to show, in bytes.
 const snippetLen = 300
 
-// ProbeRequest describes the diagnostic request: URL plus the same optional
-// overrides a per-feed config block can apply, so `firehose test` can bisect
-// exactly what a hostile CDN wants.
+// ProbeRequest is a URL to test and the overrides a feed could set, to find out what
+// a site accepts.
 type ProbeRequest struct {
 	URL       string
-	UserAgent string            // overrides fetch.UserAgent when set
-	Headers   map[string]string // set verbatim, last
-	Timezone  string            // zone for zoneless rescued dates; UTC when unset
+	UserAgent string // "" sends the usual one
+	Headers   map[string]string
+	Timezone  string // for dates without a zone; UTC if nil
 }
 
-// RunProbe fetches and analyses a single feed URL with the configured fetch
-// politeness (User-Agent, Accept, Accept-Language, timeout) but no cache
-// interaction. A non-nil Probe is always returned, carrying whatever was
-// learned before the failure; err classifies the failure.
+// RunProbe fetches one feed as a run would, but without the cache. It always
+// returns a Probe, with whatever it learned before any error.
 func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest) (*Probe, error) {
 	feedURL := preq.URL
 	p := &Probe{RequestURL: feedURL, FinalURL: feedURL}
@@ -109,7 +104,7 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 	if trace.finalURL != "" {
 		p.FinalURL = trace.finalURL
 	}
-	p.FinalURL = firehose.PublicURL(p.FinalURL) // as in a real fetch, the base of item links
+	p.FinalURL = firehose.PublicURL(p.FinalURL) // as in a fetch, relative links resolve against this
 	p.ChainPermanent = err == nil && trace.allPermanent && len(trace.hops) > 0
 	if err != nil {
 		hideCredentials(err)
@@ -144,16 +139,14 @@ func snippet(body []byte) string {
 	if len(s) > snippetLen {
 		cut := snippetLen
 		for cut > 0 && !utf8.RuneStart(s[cut]) {
-			cut-- // never end inside a multi-byte character
+			cut-- // don't end inside a character
 		}
 		s = s[:cut] + "\u2026"
 	}
 	return s
 }
 
-// analyzeProbeBody is the transport-independent half of a probe: parse the
-// document and report type, item count, and the first-item analysis. Shared
-// by the network and file:// paths.
+// analyzeProbeBody fills in what the document itself tells.
 func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error) {
 	loc := feedLocation(tz)
 	parsed, err := newParser().ParseString(string(body))
@@ -209,7 +202,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 	return p, nil
 }
 
-// probeLocal is `firehose test` for a file:// feed
+// probeLocal tests a local feed.
 func probeLocal(p *Probe, feedURL, tz string) (*Probe, error) {
 	path := firehose.LocalFeedPath(feedURL)
 	fi, err := os.Stat(path)

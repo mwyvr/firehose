@@ -17,7 +17,7 @@ const localTestFeedTemplate = `<?xml version="1.0"?><rss version="2.0"><channel>
 <pubDate>%s</pubDate><description>hello</description></item>
 </channel></rss>`
 
-// TestLocalFeedLifecycle runs a file:// feed through the real Run pipeline:
+// A local feed through three runs.
 func TestLocalFeedLifecycle(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "site.xml")
 	localTestFeed := fmt.Sprintf(localTestFeedTemplate, zonedAgo(time.Hour))
@@ -41,7 +41,7 @@ func TestLocalFeedLifecycle(t *testing.T) {
 		t.Errorf("self-title not stored: %v", upd.Title)
 	}
 
-	// Second pass: unchanged file = local 304.
+	// Unchanged.
 	fd.LastModified, fd.SettingsKey = *upd.LastModified, *upd.SettingsKey
 	h2 := newHarness(t, []*firehose.Feed{fd})
 	if err := h2.fetcher.Run(context.Background()); err != nil {
@@ -55,7 +55,7 @@ func TestLocalFeedLifecycle(t *testing.T) {
 		t.Fatalf("local 304: LastFetched stamps, LastSuccess does not: %+v", u2)
 	}
 
-	// Third pass: touched file re-parses.
+	// Changed.
 	newer := time.Now().Add(time.Hour)
 	if err := os.Chtimes(path, newer, newer); err != nil {
 		t.Fatal(err)
@@ -74,8 +74,7 @@ func TestLocalFeedLifecycle(t *testing.T) {
 	}
 }
 
-// TestLocalFeedMissingIsNotFound pins the not-yet-scraped case: a missing
-// file classifies ENOTFOUND and enters normal backoff.
+// The scraper hasn't written the file yet.
 func TestLocalFeedMissingIsNotFound(t *testing.T) {
 	fd := &firehose.Feed{ID: 1, URL: "file:///nonexistent/nowhere.xml"}
 	h := newHarness(t, []*firehose.Feed{fd})

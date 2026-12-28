@@ -10,23 +10,18 @@ import (
 	"github.com/mwyvr/kid/v2"
 )
 
-// ItemService is the SQLite-backed firehose.ItemService.
+// ItemService implements firehose.ItemService.
 type ItemService struct {
 	db *DB
 }
 
-// NewItemService constructs an ItemService over db.
+// NewItemService returns an ItemService using db.
 func NewItemService(db *DB) *ItemService { return &ItemService{db: db} }
 
 var _ firehose.ItemService = (*ItemService)(nil)
 
-// FindItems returns items matching filter, newest-first (published desc, then
-// id desc as a stable tiebreaker for deterministic output), and the total
-// count before offset/limit.
-//
-// Category selection joins feed.categories. Because categories are stored as a
-// newline-joined TEXT column, category matching is done in Go after scanning;
-// the display window is applied in SQL (it is the selective predicate).
+// FindItems implements firehose.ItemService. SQL selects by date and feed; the
+// categories, which share a column, are matched afterwards.
 func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter) ([]*firehose.Item, int, error) {
 	var (
 		where []string
@@ -50,17 +45,16 @@ func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter)
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
 	}
-	// Deterministic ordering: newest first, id as tiebreaker.
+	// The ID settles ties, to keep the order the same every time.
 	q += " ORDER BY i.published DESC, i.id DESC"
 
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, 0, firehose.Errorf(firehose.EINTERNAL, "sqlite: find items: %v", err)
 	}
-	// for golangci-lint
 	defer func() { _ = rows.Close() }()
 
-	wantCats := filter.Categories // empty => ALL river (match everything)
+	wantCats := filter.Categories // empty matches everything
 	var items []*firehose.Item
 	for rows.Next() {
 		it, cats, err := s.scanItem(rows)
@@ -82,10 +76,7 @@ func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter)
 	return items, total, nil
 }
 
-// UpsertItems inserts new items and updates changed ones, keyed by
-// (feed_id, guid). Existing rows keep their kid.ID so IDs stay stable across
-// runs (id.Time() and deterministic ordering both depend on this). Items with
-// a zero ID are assigned a fresh kid.ID on insert.
+// UpsertItems implements firehose.ItemService. New items get an ID.
 func (s *ItemService) UpsertItems(ctx context.Context, items []*firehose.Item) error {
 	if len(items) == 0 {
 		return nil
@@ -105,8 +96,7 @@ func (s *ItemService) UpsertItems(ctx context.Context, items []*firehose.Item) e
 	return nil
 }
 
-// ReplaceItems swaps everything stored for one feed for items, in a single
-// transaction.
+// ReplaceItems implements firehose.ItemService.
 func (s *ItemService) ReplaceItems(ctx context.Context, feedID int64, items []*firehose.Item) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -130,8 +120,7 @@ func (s *ItemService) ReplaceItems(ctx context.Context, feedID int64, items []*f
 	return nil
 }
 
-// keepFirstSeen returns items with each undated one carrying the publish time
-// already stored for it.
+// keepFirstSeen gives undated items the publish time already stored for them.
 func keepFirstSeen(ctx context.Context, tx *sql.Tx, feedID int64, items []*firehose.Item) ([]*firehose.Item, error) {
 	out := make([]*firehose.Item, len(items))
 	for i, it := range items {
@@ -156,7 +145,6 @@ func keepFirstSeen(ctx context.Context, tx *sql.Tx, feedID int64, items []*fireh
 }
 
 func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error {
-	// Look up an existing id for a (feed_id, guid) so we preserve it.
 	findStmt, err := tx.PrepareContext(ctx,
 		`SELECT id FROM item WHERE feed_id = ? AND guid = ?`)
 	if err != nil {
@@ -164,8 +152,7 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 	}
 	defer func() { _ = findStmt.Close() }()
 
-	// ON CONFLICT updates content columns but never id or published:
-	// identity and first-seen publish time are stable across re-fetches.
+	// A known entry keeps its id and its first publish time.
 	upStmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO item
 		    (id, feed_id, guid, title, url, author, published, body_html,
@@ -190,7 +177,7 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 	for _, it := range items {
 		id := it.ID
 		if id.IsNil() {
-			// Reuse an existing id for this (feed_id, guid) if present, else mint.
+			// Use the entry's stored id if there is one.
 			var existing string
 			err := findStmt.QueryRowContext(ctx, it.FeedID, it.GUID).Scan(&existing)
 			switch err {
@@ -221,14 +208,12 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 		); err != nil {
 			return firehose.Errorf(firehose.EINTERNAL, "sqlite: upsert item %s: %v", it.GUID, err)
 		}
-		it.ID = id // reflect the resolved id back to the caller
+		it.ID = id
 	}
 	return nil
 }
 
-// PurgeExpired deletes items published before olderThan (the cache-retention
-// cutoff, distinct from and older than the display window). Returns the count
-// removed.
+// PurgeExpired implements firehose.ItemService.
 func (s *ItemService) PurgeExpired(ctx context.Context, olderThan time.Time) (int, error) {
 	// An undated entry stays while the feed's latest document lists it, or it
 	// would come back as new.
@@ -243,7 +228,7 @@ func (s *ItemService) PurgeExpired(ctx context.Context, olderThan time.Time) (in
 	return int(n), nil
 }
 
-// scanItem reads one item row plus its feed's categories column.
+// scanItem reads one item and its feed's categories.
 func (s *ItemService) scanItem(rows *sql.Rows) (*firehose.Item, []string, error) {
 	var (
 		it          firehose.Item

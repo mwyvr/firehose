@@ -12,13 +12,10 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// Stored items are finished HTML: filters, selectors, host rewriting, dates,
-// typography and highlighting were applied when they were fetched. A 304 would
-// leave them as they were, so when any of those settings change the feed is
-// fetched in full and, once that succeeds, its stored items are replaced.
-// Stories the feed no longer lists stay as they were rendered, less any the
-// new filters reject.
-// Settings applied at render time (body, categories, windows) don't belong here.
+// Items are stored finished: filtered, cleaned, and dated by the settings of that
+// time. When any of those settings change, the feed is fetched in full and its items
+// replaced. Stories it no longer lists stay as they are, unless the new filters
+// drop them. Settings that only matter to rendering don't belong here.
 
 // pipelineVersion is bumped when a release processes items differently. Each
 // feed is then fetched in full once and its items updated in place.

@@ -13,14 +13,9 @@ import (
 	"github.com/mwyvr/firehose/sqlite"
 )
 
-// newTestDB opens an in-memory database. Requires the real modernc.org/sqlite
-// driver (blank-imported by the sqlite package), so it runs under `go test`
-// locally where modules are fetchable.
+// newTestDB opens a database in memory.
 func newTestDB(t *testing.T) *sqlite.DB {
 	t.Helper()
-	// Open pins a single connection (max/idle 1, no idle timeout), so a
-	// ":memory:" database survives for the lifetime of the DB rather than being
-	// discarded when database/sql retires an idle connection.
 	db := sqlite.NewDB(":memory:", time.UTC)
 	if err := db.Open(context.Background()); err != nil {
 		t.Fatalf("open: %v", err)
@@ -30,10 +25,7 @@ func newTestDB(t *testing.T) *sqlite.DB {
 }
 
 func TestMigrateIdempotent(t *testing.T) {
-	// A :memory: reopen is a fresh database and would test nothing; a file DB
-	// forces the second Open to re-run migrate over the existing schema, which
-	// must be skipped via the schema_migrations ledger rather than erroring on
-	// duplicate tables.
+	// In a file, since a database in memory would be a new one the second time.
 	path := filepath.Join(t.TempDir(), "cache.db")
 
 	db1 := sqlite.NewDB(path, time.UTC)
@@ -73,8 +65,7 @@ func TestFeedSyncInsertUpdateDelete(t *testing.T) {
 		t.Fatalf("want 2 feeds, got %d", total)
 	}
 
-	// Give feed A fetch state, then re-sync: state must be preserved, title
-	// updated, feed B removed, feed C added.
+	// Fetch A, then drop B, add C, and rename A.
 	if _, err := fs.UpdateFeed(ctx, feeds[0].ID, firehose.FeedUpdate{
 		ETag: strptr(`"abc"`), FailCount: intptr(3),
 	}); err != nil {
@@ -134,7 +125,7 @@ func TestItemUpsertPreservesID(t *testing.T) {
 		t.Fatal("id not assigned on insert")
 	}
 
-	// Re-publish same (feed, guid) with a changed title and no preset id.
+	// The entry again, with a new title.
 	update := &firehose.Item{
 		FeedID: feed.ID, GUID: "guid-1", Title: "First (edited)",
 		Published: now, FetchedAt: now.Add(time.Hour), WordCount: 120,
@@ -177,17 +168,17 @@ func TestItemCategoryFilterAndAllRiver(t *testing.T) {
 		{FeedID: tech.ID, GUID: "t1", Title: "tech item", Published: now.Add(-time.Minute), FetchedAt: now},
 	})
 
-	// ALL river (empty categories) sees both.
+	// No categories: both.
 	all, total, _ := is.FindItems(ctx, firehose.ItemFilter{})
 	if total != 2 {
 		t.Fatalf("ALL river: want 2, got %d", total)
 	}
-	// Deterministic order: newest first.
+	// Newest first.
 	if all[0].Title != "gov item" {
 		t.Errorf("river not newest-first: %q first", all[0].Title)
 	}
 
-	// gov section (matches gov OR em) sees only the gov item.
+	// gov or em: only the gov item.
 	govItems, gTotal, _ := is.FindItems(ctx, firehose.ItemFilter{Categories: []string{"gov", "em"}})
 	if gTotal != 1 || govItems[0].Title != "gov item" {
 		t.Errorf("gov section wrong: total=%d items=%v", gTotal, govItems)
@@ -227,10 +218,7 @@ func TestPurgeExpired(t *testing.T) {
 func strptr(s string) *string { return &s }
 func intptr(i int) *int       { return &i }
 
-// TestSyncFeedsFlipFlop pins config-URL reconciliation: swapping a feed URL
-// and swapping it back must converge the cache to exactly the configured
-// URL, with the abandoned URL (and its items, via cascade) gone. Exercised
-// by a real user flip-flopping news.ycombinator.com <-> hnrss.org.
+// Changing a feed's URL and changing it back leaves one feed.
 func TestSyncFeedsFlipFlop(t *testing.T) {
 	db := newTestDB(t)
 	fs := sqlite.NewFeedService(db)

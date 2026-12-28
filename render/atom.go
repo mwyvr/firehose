@@ -16,11 +16,11 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
-// Atom output (RFC 4287): a page's stories as a feed.
+// The Atom feed of a page (RFC 4287).
 
 type atomFeed struct {
 	XMLName   xml.Name      `xml:"http://www.w3.org/2005/Atom feed"`
-	Base      string        `xml:"xml:base,attr"` // relative links mean what they do on the page
+	Base      string        `xml:"xml:base,attr"` // so relative links lead where they do on the page
 	ID        string        `xml:"id"`
 	Title     string        `xml:"title"`
 	Updated   string        `xml:"updated"`
@@ -72,8 +72,8 @@ func newAtomHTML(body string) *atomHTML {
 	return &atomHTML{Type: "html", Body: body}
 }
 
-// writeAtom writes out's Atom feed, if it has one. An unchanged feed is left
-// alone, so that readers polling it get "not modified".
+// writeAtom writes the page's Atom feed, if it has one. When nothing has changed
+// it leaves the file alone, so the web server can answer "not modified".
 func (r *Renderer) writeAtom(out *firehose.Output, items []*firehose.Item, meta map[int64]feedMeta) error {
 	file := out.AtomFile()
 	if file == "" {
@@ -90,7 +90,7 @@ func (r *Renderer) writeAtom(out *firehose.Output, items []*firehose.Item, meta 
 	return atomicWrite(path, data)
 }
 
-// atom builds the feed document from out's items, newest first.
+// atom builds the page's Atom feed from items, newest first.
 func (r *Renderer) atom(out *firehose.Output, items []*firehose.Item, meta map[int64]feedMeta) ([]byte, error) {
 	base, err := url.Parse(strings.TrimSuffix(r.cfg.Settings.BaseURL, "/") + "/")
 	if err != nil {
@@ -101,7 +101,8 @@ func (r *Renderer) atom(out *firehose.Output, items []*firehose.Item, meta map[i
 	}
 	page, self := address(out.File), address(out.AtomFile())
 
-	// Leave feeds out before merging, or a story they share would go too.
+	// Leave feeds out before merging duplicates. Merging first could credit a story
+	// to a feed that is left out, and lose it.
 	items = slices.DeleteFunc(slices.Clone(items), func(it *firehose.Item) bool {
 		return atomScope(out, meta[it.FeedID]) == firehose.AtomNone
 	})
@@ -125,7 +126,7 @@ func (r *Renderer) atom(out *firehose.Output, items []*firehose.Item, meta map[i
 		Generator: atomGenerator{URI: "https://github.com/mwyvr/firehose", Version: firehose.Version, Name: "firehose"},
 	}
 	if len(items) > 0 {
-		doc.Updated = atomTime(items[0].Published) // not now: the same stories make the same file
+		doc.Updated = atomTime(items[0].Published) // not the time now, or every run would change the file
 	}
 	for _, it := range items {
 		doc.Entries = append(doc.Entries, r.atomEntry(it, out, meta[it.FeedID], page))
@@ -145,7 +146,7 @@ func (r *Renderer) atom(out *firehose.Output, items []*firehose.Item, meta map[i
 func (r *Renderer) atomEntry(it *firehose.Item, out *firehose.Output, fm feedMeta, page string) atomEntry {
 	s := r.cfg.Settings
 	published := atomTime(it.Published)
-	feedURL := firehose.PublicURL(fm.conf.URL) // a new password must not make new IDs
+	feedURL := firehose.PublicURL(fm.conf.URL) // without the password, so changing it keeps the IDs
 	e := atomEntry{
 		ID:        atomID(feedURL, cmp.Or(it.GUID, it.URL, it.ID.String())),
 		Title:     cmp.Or(it.Title, "(untitled)"),
@@ -153,7 +154,7 @@ func (r *Renderer) atomEntry(it *firehose.Item, out *firehose.Output, fm feedMet
 		Updated:   published, // the cache keeps no edit time
 		Source:    atomSource{ID: atomID(feedURL), Title: fm.title},
 		Author:    cmp.Or(it.Author, fm.title, siteTitle),
-		// An entry must link somewhere; one without a link of its own is on the page.
+		// Atom wants a link. A story without its own gets its place on the page.
 		Link: atomLink{Rel: "alternate", Href: cmp.Or(escapeURL(it.URL), page+"#i-"+anchorID(fm.conf.URL, it))},
 	}
 
@@ -161,7 +162,7 @@ func (r *Renderer) atomEntry(it *firehose.Item, out *firehose.Output, fm feedMet
 	if scope == firehose.AtomFull {
 		e.Content = newAtomHTML(it.BodyHTML)
 	}
-	// A teaser sent whole needs no excerpt of itself.
+	// A teaser is already whole in the content, so it gets no excerpt.
 	if scope == firehose.AtomExcerpt || scope == firehose.AtomFull && it.FullContent {
 		img := firehose.ResolveExcerptImage(s.ExcerptImage, out.ExcerptImage, fm.conf.ExcerptImage)
 		e.Summary = newAtomHTML(excerpt(it, s.ExcerptWords, img))
@@ -173,8 +174,8 @@ func atomScope(out *firehose.Output, fm feedMeta) firehose.AtomScope {
 	return firehose.ResolveAtom("", out.Atom, fm.conf.Atom)
 }
 
-// escapeURL percent-encodes what an address may not hold and browsers forgive,
-// such as a space. Escapes already there stay.
+// escapeURL percent-encodes characters an address may not contain, such as spaces.
+// Browsers forgive them; Atom does not. Existing escapes stay.
 func escapeURL(s string) string {
 	var b strings.Builder
 	for i := range len(s) {
@@ -189,7 +190,7 @@ func escapeURL(s string) string {
 
 func atomTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
-// atomID derives a permanent ID from what it names: a version 8 UUID.
+// atomID makes a permanent ID by hashing parts into a version 8 UUID.
 func atomID(parts ...string) string {
 	h := sha256.Sum256([]byte(strings.Join(parts, "|")))
 	h[6] = h[6]&0x0f | 0x80

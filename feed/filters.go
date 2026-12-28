@@ -10,9 +10,8 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// skipByFilters drops an item per the feed's filters: any exclude match
-// (text or URL) drops; if include rules exist, any match (text or URL)
-// keeps.
+// skipByFilters reports whether the feed's filters drop a story. Any exclude drops
+// it; if there are includes, one must match.
 func skipByFilters(fd *firehose.Feed, title, bodyHTML, summaryHTML, link string) bool {
 	hay := foldText(title + " " + visibleText(bodyHTML) + " " + visibleText(summaryHTML))
 	for _, kw := range fd.Exclude {
