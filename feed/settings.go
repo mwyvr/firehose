@@ -28,7 +28,8 @@ import (
 // 6: entities in titles, text blocks, spaces in addresses, repeated GUIDs.
 // 7: full texts with nothing to see, more tracking pixels.
 // 8: stray percent signs, unusable item links, "#" images.
-const pipelineVersion = 8
+// 9: logins in addresses.
+const pipelineVersion = 9
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

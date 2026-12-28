@@ -83,6 +83,26 @@ func TestUnusableItemLinkKeepsBody(t *testing.T) {
 	}
 }
 
+// A login in a story's addresses must not be published.
+func TestLoginsDropped(t *testing.T) {
+	got := itemsOf(t, `<item><guid>1</guid><link>https://me:secret@a.example/x/@me</link><description><![CDATA[`+
+		`<a href="next">n</a><a href="https://me:secret@b.example/@me?to=c@d.example">b</a><a href="//me@c.example/">c</a>`+
+		`<a href="mailto:me@d.example">d</a><img src="https://me:secret@e.example/p.png">]]></description></item>`+
+		`<item><guid>2</guid><link>https://a.example/</link><enclosure url="https://me:secret@e.example/q.png" type="image/png" length="1"/></item>`+
+		`<item><guid>3</guid><link>https://me:50%@a.example/y</link></item>`)
+	if got[0].URL != "https://a.example/x/@me" || got[2].URL != "https://a.example/y" {
+		t.Errorf("links %q, %q", got[0].URL, got[2].URL)
+	}
+	if got[0].LeadImage != "https://e.example/p.png" || got[1].LeadImage != "https://e.example/q.png" {
+		t.Errorf("lead images %q, %q", got[0].LeadImage, got[1].LeadImage)
+	}
+	for _, want := range []string{"https://a.example/x/next", "https://b.example/@me?to=c@d.example", "https://c.example/"} {
+		if !strings.Contains(got[0].BodyHTML, `href="`+want+`"`) {
+			t.Errorf("no %s in %s", want, got[0].BodyHTML)
+		}
+	}
+}
+
 func TestSnippetCutsOnCharacterBoundary(t *testing.T) {
 	got := snippet([]byte("x" + strings.Repeat("é", snippetLen)))
 	if !utf8.ValidString(got) || !strings.HasSuffix(got, "é\u2026") {

@@ -359,10 +359,11 @@ func resolveAttr(n *html.Node, name string, base *url.URL) {
 		if err != nil {
 			return
 		}
-		if ref.IsAbs() {
+		if ref.IsAbs() && ref.User == nil {
 			n.Attr[i].Val = val
 			return
 		}
+		ref.User = nil // a login must not be published
 		n.Attr[i].Val = base.ResolveReference(ref).String()
 		return
 	}

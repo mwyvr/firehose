@@ -157,15 +157,20 @@ func escapePercent(raw string) string {
 }
 
 // absoluteLink resolves a relative link against base, or it would point into
-// firehose's own site. Links in local feeds stay as they are.
+// firehose's own site, and drops any login from it. Links in local feeds stay
+// relative.
 func absoluteLink(link, baseURL string) string {
 	link = escapePercent(link)
 	u, err := url.Parse(link)
-	if link == "" || err != nil || u.IsAbs() {
+	if link == "" || err != nil {
 		return link
 	}
+	if u.User != nil {
+		u.User = nil
+		link = u.String()
+	}
 	base, err := url.Parse(baseURL)
-	if err != nil || base.Host == "" {
+	if u.IsAbs() || err != nil || base.Host == "" {
 		return link
 	}
 	return base.ResolveReference(u).String()

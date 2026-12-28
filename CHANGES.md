@@ -23,6 +23,8 @@
   removed.
 - Fixed: the health page says when a feed has no entries, even while its older
   stories still show.
+- Fixed: a user name and password in a story's links or images are no longer
+  published.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:
