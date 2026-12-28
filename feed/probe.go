@@ -177,11 +177,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 	if len(parsed.Items) > 0 && parsed.Items[0] != nil {
 		it := parsed.Items[0]
 		raw, summaryRaw, full := selectBody(it)
-		link := absoluteLink(it.Link, feedURL)
-		base := link
-		if base == "" {
-			base = feedURL
-		}
+		link, base := itemLink(it.Link, feedURL, nil)
 		clean, words := sanitize(raw, base, nil)
 		summary, _ := sanitize(summaryRaw, base, nil)
 		lead := leadImage(it, clean, summary, base)

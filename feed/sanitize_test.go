@@ -58,10 +58,19 @@ func TestImageSizes(t *testing.T) {
 }
 
 func TestBlankImagesDropped(t *testing.T) {
-	for _, blank := range []string{`<img src="">`, `<img src=" " alt="x">`, `<img data-src="/lazy.jpg">`} {
+	for _, blank := range []string{`<img src="">`, `<img src=" " alt="x">`, `<img data-src="/lazy.jpg">`, `<img src="#">`, `<img src=" #top ">`} {
 		clean, _ := sanitize(`<p>`+blank+`text <img src="/real.jpg"></p>`, "https://x.example/story", nil)
 		if got := firstImgSrc(clean); got != "https://x.example/real.jpg" || strings.Count(clean, "<img") != 1 {
 			t.Errorf("%s: lead %q in %s", blank, got, clean)
+		}
+	}
+}
+
+func TestStrayPercentInAddress(t *testing.T) {
+	got, _ := sanitize(`<a href="/100%-off">a</a><a href="https://y.example/5%">b</a><a href="/a%20b">c</a>`, "https://x.example/", nil)
+	for _, want := range []string{"https://x.example/100%25-off", "https://y.example/5%25", "https://x.example/a%20b"} {
+		if !strings.Contains(got, `href="`+want+`"`) {
+			t.Errorf("no %s in %s", want, got)
 		}
 	}
 }

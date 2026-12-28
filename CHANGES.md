@@ -18,6 +18,9 @@
   `2026-12-20 15:04`. Stories already stored keep their dates.
 - Fixed: a full text of only a tracking pixel or script gives way to the
   description, and trackers sized `1px` or `01` are removed.
+- Fixed: a story whose own link is unusable keeps the links and images in its
+  text. Addresses with a stray `%`, such as `/100%-off`, work, and `#` images are
+  removed.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

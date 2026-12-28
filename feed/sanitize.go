@@ -297,7 +297,7 @@ func stripNodes(n *html.Node, strip []cascadia.SelectorGroup) {
 }
 
 // dropEmptyImages removes trackers, declared no larger than 1x1, and images with
-// a blank address, which would resolve to the page itself.
+// a blank or "#" address, which would resolve to the page itself.
 func dropEmptyImages(n *html.Node) {
 	var next *html.Node
 	for c := n.FirstChild; c != nil; c = next {
@@ -314,7 +314,8 @@ func dropEmptyImages(n *html.Node) {
 func blankSrc(n *html.Node) bool {
 	for _, a := range n.Attr {
 		if a.Key == "src" {
-			return strings.TrimSpace(a.Val) == ""
+			src := strings.TrimSpace(a.Val)
+			return src == "" || src[0] == '#'
 		}
 	}
 	return true
@@ -353,7 +354,7 @@ func resolveAttr(n *html.Node, name string, base *url.URL) {
 			continue
 		}
 		// The policy drops an address with a space in it; browsers accept one.
-		val := strings.ReplaceAll(strings.TrimSpace(n.Attr[i].Val), " ", "%20")
+		val := escapePercent(strings.ReplaceAll(strings.TrimSpace(n.Attr[i].Val), " ", "%20"))
 		ref, err := url.Parse(val)
 		if err != nil {
 			return

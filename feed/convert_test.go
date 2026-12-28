@@ -54,6 +54,35 @@ func TestRelativeItemLink(t *testing.T) {
 	}
 }
 
+// A story's own links and images must survive an item link that can't serve as
+// their base.
+func TestUnusableItemLinkKeepsBody(t *testing.T) {
+	for _, c := range []struct{ link, stored, next string }{
+		{"https://a.example/x/100%-off", "https://a.example/x/100%25-off", "https://a.example/x/next"},
+		{"/x/100%-off", "https://x.example/x/100%25-off", "https://x.example/x/next"},
+		{"https://a.example/x/50%25-off", "https://a.example/x/50%25-off", "https://a.example/x/next"},
+		{"mailto:a@x.example", "mailto:a@x.example", "https://x.example/next"},
+		{"http://a b.example/x", "http://a b.example/x", "https://x.example/next"},
+		{"http:///x", "http:///x", "https://x.example/next"},
+	} {
+		entry := `<item><guid>1</guid><link>` + c.link + `</link><description><![CDATA[<a href="next">n</a><img src="/p.png">]]></description></item>`
+		got := itemsOf(t, entry)[0]
+		if got.URL != c.stored {
+			t.Errorf("%s: url = %q", c.link, got.URL)
+		}
+		if !strings.Contains(got.BodyHTML, `href="`+c.next+`"`) || !strings.HasSuffix(got.LeadImage, ".example/p.png") {
+			t.Errorf("%s: lead %q, body %s", c.link, got.LeadImage, got.BodyHTML)
+		}
+		p := &Probe{}
+		if _, err := analyzeProbeBody(p, []byte(`<rss version="2.0"><channel>`+entry+`</channel></rss>`), "https://x.example/f", ""); err != nil {
+			t.Fatal(err)
+		}
+		if p.First.Link != got.URL || p.First.LeadImage != got.LeadImage {
+			t.Errorf("%s: firehose test reports link %q, lead %q", c.link, p.First.Link, p.First.LeadImage)
+		}
+	}
+}
+
 func TestSnippetCutsOnCharacterBoundary(t *testing.T) {
 	got := snippet([]byte("x" + strings.Repeat("é", snippetLen)))
 	if !utf8.ValidString(got) || !strings.HasSuffix(got, "é\u2026") {
@@ -98,6 +127,10 @@ func TestLeadImageSkipsUnusable(t *testing.T) {
 	}
 	if got := leadImage(entry, "", "", "https://x.example/story"); got != "https://x.example/last.jpg" {
 		t.Errorf("got %q", got)
+	}
+	entry.Image.URL = "/5%.jpg"
+	if got := leadImage(entry, "", "", "https://x.example/story"); got != "https://x.example/5%25.jpg" {
+		t.Errorf("stray percent: got %q", got)
 	}
 	entry.Enclosures = append(entry.Enclosures, &gofeed.Enclosure{URL: "HTTPS://x.example/a.jpg", Type: "IMAGE/JPEG"})
 	if got := leadImage(entry, "", "", "https://x.example/story"); got != "HTTPS://x.example/a.jpg" {

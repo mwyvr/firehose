@@ -27,7 +27,8 @@ import (
 // 5: quotes after an ellipsis.
 // 6: entities in titles, text blocks, spaces in addresses, repeated GUIDs.
 // 7: full texts with nothing to see, more tracking pixels.
-const pipelineVersion = 7
+// 8: stray percent signs, unusable item links, "#" images.
+const pipelineVersion = 8
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

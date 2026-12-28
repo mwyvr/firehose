@@ -3,6 +3,7 @@ package feed
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -84,13 +85,9 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 	}
 
 	raw, summaryRaw, fullContent := selectBody(entry)
-	link := firehose.RewriteHost(absoluteLink(entry.Link, feedURL), fd.RewriteHost)
+	link, base := itemLink(entry.Link, feedURL, fd.RewriteHost)
 	if !followable(link) {
 		link = ""
-	}
-	base := link
-	if base == "" {
-		base = feedURL
 	}
 	clean, summary, words := f.renderVoice(raw, summaryRaw, base, strip, budget)
 	title := plainTitle(entry.Title)
@@ -129,9 +126,37 @@ func relativeOr(link string, schemes ...string) bool {
 	return !found || strings.Contains(scheme, "/") || slices.Contains(schemes, strings.ToLower(scheme))
 }
 
+// itemLink returns an entry's link, and the base for the relative addresses in
+// its text: the link if it is a web address, else the feed's address.
+func itemLink(raw, feedURL string, rewrite map[string]string) (link, base string) {
+	link = firehose.RewriteHost(absoluteLink(raw, feedURL), rewrite)
+	u, err := url.Parse(link)
+	if err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
+		return link, feedURL
+	}
+	return link, link
+}
+
+var percent = regexp.MustCompile(`%([0-9A-Fa-f]{2})?`)
+
+// escapePercent escapes each bare "%" in an address that is invalid without it,
+// such as /100%-off. Browsers accept those.
+func escapePercent(raw string) string {
+	if _, err := url.Parse(raw); err == nil {
+		return raw
+	}
+	return percent.ReplaceAllStringFunc(raw, func(m string) string {
+		if m == "%" {
+			return "%25"
+		}
+		return m
+	})
+}
+
 // absoluteLink resolves a relative link against base, or it would point into
 // firehose's own site. Links in local feeds stay as they are.
 func absoluteLink(link, baseURL string) string {
+	link = escapePercent(link)
 	u, err := url.Parse(link)
 	if link == "" || err != nil || u.IsAbs() {
 		return link
