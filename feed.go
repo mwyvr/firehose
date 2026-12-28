@@ -59,15 +59,10 @@ type Feed struct {
 
 // FeedFilter narrows FindFeeds. Zero values don't filter.
 type FeedFilter struct {
-	ID       *int64
-	URL      *string
-	Category *string
+	URL string
 
 	// DueOnly leaves out feeds whose NextEarliest is still to come.
 	DueOnly bool
-
-	Offset int
-	Limit  int
 }
 
 // FeedUpdate holds what a fetch changes. Nil fields stay as they are.
@@ -89,16 +84,13 @@ type FeedUpdate struct {
 
 // FeedService stores feeds. The sqlite and mock packages implement it.
 type FeedService interface {
-	// FindFeeds returns the feeds matching filter, and how many match in all.
-	FindFeeds(ctx context.Context, filter FeedFilter) ([]*Feed, int, error)
-
-	// FindFeedByURL returns the feed with the given URL, or an ENOTFOUND error.
-	FindFeedByURL(ctx context.Context, url string) (*Feed, error)
+	// FindFeeds returns the feeds matching filter.
+	FindFeeds(ctx context.Context, filter FeedFilter) ([]*Feed, error)
 
 	// SyncFeeds makes the stored feeds match the configured ones. Feeds no longer
 	// configured go, along with their items.
 	SyncFeeds(ctx context.Context, feeds []*Feed) error
 
 	// UpdateFeed records the outcome of a fetch.
-	UpdateFeed(ctx context.Context, id int64, upd FeedUpdate) (*Feed, error)
+	UpdateFeed(ctx context.Context, id int64, upd FeedUpdate) error
 }

@@ -188,18 +188,3 @@ func (db *DB) scanTime(src sql.NullTime) time.Time {
 	}
 	return src.Time.In(db.loc)
 }
-
-// page applies offset and limit to s.
-func page[T any](s []T, offset, limit int) []T {
-	if offset < 0 {
-		offset = 0
-	}
-	if offset >= len(s) {
-		return nil
-	}
-	s = s[offset:]
-	if limit > 0 && limit < len(s) {
-		s = s[:limit]
-	}
-	return s
-}

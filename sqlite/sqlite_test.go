@@ -57,16 +57,16 @@ func TestFeedSyncInsertUpdateDelete(t *testing.T) {
 		t.Fatalf("sync insert: %v", err)
 	}
 
-	feeds, total, err := fs.FindFeeds(ctx, firehose.FeedFilter{})
+	feeds, err := fs.FindFeeds(ctx, firehose.FeedFilter{})
 	if err != nil {
 		t.Fatalf("find: %v", err)
 	}
-	if total != 2 {
-		t.Fatalf("want 2 feeds, got %d", total)
+	if len(feeds) != 2 {
+		t.Fatalf("want 2 feeds, got %d", len(feeds))
 	}
 
 	// Fetch A, then drop B, add C, and rename A.
-	if _, err := fs.UpdateFeed(ctx, feeds[0].ID, firehose.FeedUpdate{
+	if err := fs.UpdateFeed(ctx, feeds[0].ID, firehose.FeedUpdate{
 		ETag: strptr(`"abc"`), FailCount: intptr(3),
 	}); err != nil {
 		t.Fatalf("update: %v", err)
@@ -80,10 +80,7 @@ func TestFeedSyncInsertUpdateDelete(t *testing.T) {
 		t.Fatalf("sync reconcile: %v", err)
 	}
 
-	a, err := fs.FindFeedByURL(ctx, "https://a.example/feed")
-	if err != nil {
-		t.Fatalf("find A: %v", err)
-	}
+	a := feedAt(t, fs, "https://a.example/feed")
 	if a.Title != "A2" {
 		t.Errorf("title not updated: %q", a.Title)
 	}
@@ -94,8 +91,8 @@ func TestFeedSyncInsertUpdateDelete(t *testing.T) {
 		t.Errorf("categories not updated: %v", a.Categories)
 	}
 
-	if _, err := fs.FindFeedByURL(ctx, "https://b.example/feed"); firehose.ErrorCode(err) != firehose.ENOTFOUND {
-		t.Errorf("feed B should be deleted, got err=%v", err)
+	if left, err := fs.FindFeeds(ctx, firehose.FeedFilter{URL: "https://b.example/feed"}); err != nil || len(left) != 0 {
+		t.Errorf("feed B should be deleted, got %v, err=%v", left, err)
 	}
 }
 
@@ -110,7 +107,7 @@ func TestItemUpsertPreservesID(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("sync: %v", err)
 	}
-	feed, _ := fs.FindFeedByURL(ctx, "https://a.example/feed")
+	feed := feedAt(t, fs, "https://a.example/feed")
 
 	now := time.Now().UTC().Truncate(time.Second)
 	item := &firehose.Item{
@@ -137,12 +134,12 @@ func TestItemUpsertPreservesID(t *testing.T) {
 		t.Errorf("id not preserved on re-publish: was %s now %s", firstID, update.ID)
 	}
 
-	items, total, err := is.FindItems(ctx, firehose.ItemFilter{})
+	items, err := is.FindItems(ctx, firehose.ItemFilter{})
 	if err != nil {
 		t.Fatalf("find: %v", err)
 	}
-	if total != 1 {
-		t.Fatalf("re-publish created a duplicate: %d items", total)
+	if len(items) != 1 {
+		t.Fatalf("re-publish created a duplicate: %d items", len(items))
 	}
 	if items[0].Title != "First (edited)" {
 		t.Errorf("content not updated: %q", items[0].Title)
@@ -159,8 +156,8 @@ func TestItemCategoryFilterAndAllRiver(t *testing.T) {
 		{URL: "https://gov.example/f", Categories: []string{"gov", "em"}},
 		{URL: "https://tech.example/f", Categories: []string{"tech"}},
 	})
-	gov, _ := fs.FindFeedByURL(ctx, "https://gov.example/f")
-	tech, _ := fs.FindFeedByURL(ctx, "https://tech.example/f")
+	gov := feedAt(t, fs, "https://gov.example/f")
+	tech := feedAt(t, fs, "https://tech.example/f")
 
 	now := time.Now().UTC()
 	_ = is.UpsertItems(ctx, []*firehose.Item{
@@ -169,9 +166,9 @@ func TestItemCategoryFilterAndAllRiver(t *testing.T) {
 	})
 
 	// No categories: both.
-	all, total, _ := is.FindItems(ctx, firehose.ItemFilter{})
-	if total != 2 {
-		t.Fatalf("ALL river: want 2, got %d", total)
+	all, _ := is.FindItems(ctx, firehose.ItemFilter{})
+	if len(all) != 2 {
+		t.Fatalf("ALL river: want 2, got %d", len(all))
 	}
 	// Newest first.
 	if all[0].Title != "gov item" {
@@ -179,9 +176,9 @@ func TestItemCategoryFilterAndAllRiver(t *testing.T) {
 	}
 
 	// gov or em: only the gov item.
-	govItems, gTotal, _ := is.FindItems(ctx, firehose.ItemFilter{Categories: []string{"gov", "em"}})
-	if gTotal != 1 || govItems[0].Title != "gov item" {
-		t.Errorf("gov section wrong: total=%d items=%v", gTotal, govItems)
+	govItems, _ := is.FindItems(ctx, firehose.ItemFilter{Categories: []string{"gov", "em"}})
+	if len(govItems) != 1 || govItems[0].Title != "gov item" {
+		t.Errorf("gov section wrong: %v", govItems)
 	}
 }
 
@@ -192,7 +189,7 @@ func TestPurgeExpired(t *testing.T) {
 	is := sqlite.NewItemService(db)
 
 	_ = fs.SyncFeeds(ctx, []*firehose.Feed{{URL: "https://a.example/f", Categories: []string{"x"}}})
-	feed, _ := fs.FindFeedByURL(ctx, "https://a.example/f")
+	feed := feedAt(t, fs, "https://a.example/f")
 
 	now := time.Now().UTC()
 	old := now.Add(-40 * 24 * time.Hour)
@@ -209,10 +206,20 @@ func TestPurgeExpired(t *testing.T) {
 	if n != 1 {
 		t.Errorf("want 1 purged, got %d", n)
 	}
-	_, total, _ := is.FindItems(ctx, firehose.ItemFilter{})
-	if total != 1 {
-		t.Errorf("want 1 remaining, got %d", total)
+	left, _ := is.FindItems(ctx, firehose.ItemFilter{})
+	if len(left) != 1 {
+		t.Errorf("want 1 remaining, got %d", len(left))
 	}
+}
+
+// feedAt returns the one feed stored for url.
+func feedAt(t *testing.T, fs *sqlite.FeedService, url string) *firehose.Feed {
+	t.Helper()
+	feeds, err := fs.FindFeeds(context.Background(), firehose.FeedFilter{URL: url})
+	if err != nil || len(feeds) != 1 {
+		t.Fatalf("feeds at %s: %v, err=%v", url, feeds, err)
+	}
+	return feeds[0]
 }
 
 func strptr(s string) *string { return &s }
@@ -232,7 +239,7 @@ func TestSyncFeedsFlipFlop(t *testing.T) {
 	}
 	urls := func() []string {
 		t.Helper()
-		got, _, err := fs.FindFeeds(ctx, firehose.FeedFilter{})
+		got, err := fs.FindFeeds(ctx, firehose.FeedFilter{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -284,9 +291,9 @@ func TestMigrateAddsCanonicalURL(t *testing.T) {
 		t.Fatalf("migrate: %v", err)
 	}
 	defer func() { _ = db.Close() }()
-	f, err := sqlite.NewFeedService(db).FindFeedByURL(ctx, feeds[0].URL)
-	if err != nil || f.Title != "A" || f.CanonicalURL != "" {
-		t.Errorf("after migration: %+v, %v", f, err)
+	f := feedAt(t, sqlite.NewFeedService(db), feeds[0].URL)
+	if f.Title != "A" || f.CanonicalURL != "" {
+		t.Errorf("after migration: %+v", f)
 	}
 }
 
@@ -300,20 +307,17 @@ func TestSyncFeedsSharedRedirectTarget(t *testing.T) {
 		if err := fs.SyncFeeds(ctx, []*firehose.Feed{{URL: "https://b.example/feed"}, {URL: "https://a.example/feed"}}); err != nil {
 			t.Fatal(err)
 		}
-		oldest, err := fs.FindFeedByURL(ctx, "https://b.example/feed")
-		if err != nil {
-			t.Fatal(err)
-		}
-		both, _, _ := fs.FindFeeds(ctx, firehose.FeedFilter{})
+		oldest := feedAt(t, fs, "https://b.example/feed")
+		both, _ := fs.FindFeeds(ctx, firehose.FeedFilter{})
 		for _, f := range both {
-			if _, err := fs.UpdateFeed(ctx, f.ID, firehose.FeedUpdate{CanonicalURL: strptr(target)}); err != nil {
+			if err := fs.UpdateFeed(ctx, f.ID, firehose.FeedUpdate{CanonicalURL: strptr(target)}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		if err := fs.SyncFeeds(ctx, []*firehose.Feed{{URL: target}}); err != nil {
 			t.Fatal(err)
 		}
-		left, _, _ := fs.FindFeeds(ctx, firehose.FeedFilter{})
+		left, _ := fs.FindFeeds(ctx, firehose.FeedFilter{})
 		if len(left) != 1 || left[0].ID != oldest.ID || left[0].URL != target {
 			t.Fatalf("want only feed %d at the target, got %+v", oldest.ID, left)
 		}
@@ -331,7 +335,7 @@ func TestReplaceItemsIsAllOrNothing(t *testing.T) {
 		return &firehose.Item{FeedID: feed, GUID: guid, Published: time.Now(), FetchedAt: time.Now()}
 	}
 	guids := func() string {
-		got, _, err := items.FindItems(ctx, firehose.ItemFilter{})
+		got, err := items.FindItems(ctx, firehose.ItemFilter{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -402,7 +406,7 @@ func TestFeedErrorsHideCredentials(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tt.name == "rename" {
-				if _, err := fs.UpdateFeed(ctx, 1, firehose.FeedUpdate{CanonicalURL: strptr(moved)}); err != nil {
+				if err := fs.UpdateFeed(ctx, 1, firehose.FeedUpdate{CanonicalURL: strptr(moved)}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -425,10 +429,5 @@ func TestFeedErrorsHideCredentials(t *testing.T) {
 				t.Errorf("got %s", msg)
 			}
 		})
-	}
-
-	_, err := sqlite.NewFeedService(newTestDB(t)).FindFeedByURL(ctx, old)
-	if err == nil || strings.Contains(err.Error(), "s3cret") {
-		t.Errorf("not found: %v", err)
 	}
 }

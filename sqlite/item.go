@@ -22,7 +22,7 @@ var _ firehose.ItemService = (*ItemService)(nil)
 
 // FindItems implements firehose.ItemService. SQL selects by date and feed; the
 // categories, which share a column, are matched afterwards.
-func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter) ([]*firehose.Item, int, error) {
+func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter) ([]*firehose.Item, error) {
 	var (
 		where []string
 		args  []any
@@ -50,7 +50,7 @@ func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter)
 
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
-		return nil, 0, firehose.Errorf(firehose.EINTERNAL, "sqlite: find items: %v", err)
+		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: find items: %v", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -59,7 +59,7 @@ func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter)
 	for rows.Next() {
 		it, cats, err := s.scanItem(rows)
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		if len(wantCats) > 0 && !firehose.CategoriesIntersect(cats, wantCats) {
 			continue
@@ -68,12 +68,9 @@ func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter)
 		items = append(items, it)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, firehose.Errorf(firehose.EINTERNAL, "sqlite: iterate items: %v", err)
+		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: iterate items: %v", err)
 	}
-
-	total := len(items)
-	items = page(items, filter.Offset, filter.Limit)
-	return items, total, nil
+	return items, nil
 }
 
 // UpsertItems implements firehose.ItemService. New items get an ID.

@@ -56,7 +56,7 @@ type pageView struct {
 
 func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []navLink, meta map[int64]feedMeta) error {
 	now := r.Now()
-	items, _, err := r.items.FindItems(ctx, out.Filter(now.Add(-r.cfg.MaxDisplayWindow())))
+	items, err := r.items.FindItems(ctx, out.Filter(now.Add(-r.cfg.MaxDisplayWindow())))
 	if err != nil {
 		return err
 	}

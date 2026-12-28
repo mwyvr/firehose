@@ -65,7 +65,7 @@ func replacesItems(from, to string) bool {
 // lists and its current filters accept, with host rewriting applied.
 func (f *Fetcher) unlistedItems(ctx context.Context, res result) ([]*firehose.Item, error) {
 	fd := res.feed
-	stored, _, err := f.items.FindItems(ctx, firehose.ItemFilter{
+	stored, err := f.items.FindItems(ctx, firehose.ItemFilter{
 		FeedID: fd.ID,
 		Since:  f.Now().Add(-f.cfg.Settings.CacheRetention.D()),
 	})

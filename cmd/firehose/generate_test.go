@@ -86,11 +86,11 @@ func cached(t *testing.T, dir string) (*firehose.Feed, string) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	feeds, _, err := sqlite.NewFeedService(db).FindFeeds(ctx, firehose.FeedFilter{})
+	feeds, err := sqlite.NewFeedService(db).FindFeeds(ctx, firehose.FeedFilter{})
 	if err != nil || len(feeds) != 1 {
 		t.Fatalf("want one feed, got %d (%v)", len(feeds), err)
 	}
-	items, _, err := sqlite.NewItemService(db).FindItems(ctx, firehose.ItemFilter{})
+	items, err := sqlite.NewItemService(db).FindItems(ctx, firehose.ItemFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

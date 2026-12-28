@@ -72,16 +72,13 @@ type ItemFilter struct {
 
 	// FeedID selects one feed's items. Zero selects every feed's.
 	FeedID int64
-
-	Limit  int
-	Offset int
 }
 
 // ItemService stores items. The sqlite and mock packages implement it.
 type ItemService interface {
 	// FindItems returns the items matching filter, newest first and always in the
-	// same order, and how many match in all.
-	FindItems(ctx context.Context, filter ItemFilter) ([]*Item, int, error)
+	// same order.
+	FindItems(ctx context.Context, filter ItemFilter) ([]*Item, error)
 
 	// UpsertItems stores items, updating those with a known FeedID and GUID. IDs and
 	// publish times stay as first stored.

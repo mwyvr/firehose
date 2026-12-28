@@ -54,9 +54,9 @@ func fixedItem(title string, full bool) *firehose.Item {
 func newRenderer(t *testing.T, cfg *firehose.Config, items []*firehose.Item) *Renderer {
 	t.Helper()
 	is := &mock.ItemService{
-		FindItemsFn: func(ctx context.Context, f firehose.ItemFilter) ([]*firehose.Item, int, error) {
+		FindItemsFn: func(ctx context.Context, f firehose.ItemFilter) ([]*firehose.Item, error) {
 			if len(f.Categories) == 0 {
-				return items, len(items), nil
+				return items, nil
 			}
 			var out []*firehose.Item
 			for _, it := range items {
@@ -68,17 +68,17 @@ func newRenderer(t *testing.T, cfg *firehose.Config, items []*firehose.Item) *Re
 					}
 				}
 			}
-			return out, len(out), nil
+			return out, nil
 		},
 	}
 	fs := &mock.FeedService{
-		FindFeedsFn: func(ctx context.Context, f firehose.FeedFilter) ([]*firehose.Feed, int, error) {
+		FindFeedsFn: func(ctx context.Context, f firehose.FeedFilter) ([]*firehose.Feed, error) {
 			return []*firehose.Feed{{
 				ID: 1, URL: "https://a.example/feed", Title: "A Feed",
 				Categories:  []string{"tech"},
 				LastFetched: time.Date(2026, 7, 6, 10, 30, 0, 0, time.UTC),
 				LastSuccess: time.Date(2026, 7, 6, 10, 30, 0, 0, time.UTC),
-			}}, 1, nil
+			}}, nil
 		},
 	}
 	r, err := New(cfg, is, fs)
@@ -513,16 +513,16 @@ func TestDedupeAlsoViaInMarkup(t *testing.T) {
 func newTwoFeedRenderer(t *testing.T, cfg *firehose.Config, items []*firehose.Item) *Renderer {
 	t.Helper()
 	is := &mock.ItemService{
-		FindItemsFn: func(ctx context.Context, f firehose.ItemFilter) ([]*firehose.Item, int, error) {
-			return items, len(items), nil
+		FindItemsFn: func(ctx context.Context, f firehose.ItemFilter) ([]*firehose.Item, error) {
+			return items, nil
 		},
 	}
 	fs := &mock.FeedService{
-		FindFeedsFn: func(ctx context.Context, f firehose.FeedFilter) ([]*firehose.Feed, int, error) {
+		FindFeedsFn: func(ctx context.Context, f firehose.FeedFilter) ([]*firehose.Feed, error) {
 			return []*firehose.Feed{
 				{ID: 1, URL: "https://a.example/feed", Title: "A Feed", Categories: []string{"tech"}},
 				{ID: 2, URL: "https://b.example/feed", Title: "Echo Feed", Categories: []string{"tech"}},
-			}, 2, nil
+			}, nil
 		},
 	}
 	r, err := New(cfg, is, fs)
@@ -610,8 +610,8 @@ func TestQuietMeansNothingNew(t *testing.T) {
 		return []firehose.ItemStat{{FeedID: 1, Published: now.Add(-20 * 24 * time.Hour)}}, nil
 	}
 	// Fetched in full a minute ago, as a server without validators would be.
-	r.feeds.(*mock.FeedService).FindFeedsFn = func(context.Context, firehose.FeedFilter) ([]*firehose.Feed, int, error) {
-		return []*firehose.Feed{{ID: 1, URL: "https://a.example/feed", LastSuccess: now.Add(-time.Minute)}}, 1, nil
+	r.feeds.(*mock.FeedService).FindFeedsFn = func(context.Context, firehose.FeedFilter) ([]*firehose.Feed, error) {
+		return []*firehose.Feed{{ID: 1, URL: "https://a.example/feed", LastSuccess: now.Add(-time.Minute)}}, nil
 	}
 	if err := r.RenderAll(context.Background()); err != nil {
 		t.Fatal(err)

@@ -113,7 +113,7 @@ func outputTitle(o *firehose.Output) string {
 
 // feedMeta returns the feedMeta of every stored feed, by ID.
 func (r *Renderer) feedMeta(ctx context.Context) (map[int64]feedMeta, error) {
-	stored, _, err := r.feeds.FindFeeds(ctx, firehose.FeedFilter{})
+	stored, err := r.feeds.FindFeeds(ctx, firehose.FeedFilter{})
 	if err != nil {
 		return nil, err
 	}

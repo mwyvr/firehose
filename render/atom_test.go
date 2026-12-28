@@ -274,8 +274,8 @@ func TestAtomInSubdirectory(t *testing.T) {
 
 func feedsAt(url string) firehose.FeedService {
 	return &mock.FeedService{
-		FindFeedsFn: func(context.Context, firehose.FeedFilter) ([]*firehose.Feed, int, error) {
-			return []*firehose.Feed{{ID: 1, URL: url, Title: "A Feed"}}, 1, nil
+		FindFeedsFn: func(context.Context, firehose.FeedFilter) ([]*firehose.Feed, error) {
+			return []*firehose.Feed{{ID: 1, URL: url, Title: "A Feed"}}, nil
 		},
 	}
 }

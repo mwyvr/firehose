@@ -32,24 +32,19 @@ func NewFeedService(db *DB) *FeedService { return &FeedService{db: db} }
 var _ firehose.FeedService = (*FeedService)(nil)
 
 // FindFeeds implements firehose.FeedService.
-func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter) ([]*firehose.Feed, int, error) {
+func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter) ([]*firehose.Feed, error) {
 	var (
 		where []string
 		args  []any
 	)
-	if filter.ID != nil {
-		where = append(where, "id = ?")
-		args = append(args, *filter.ID)
-	}
-	if filter.URL != nil {
+	if filter.URL != "" {
 		where = append(where, "url = ?")
-		args = append(args, *filter.URL)
+		args = append(args, filter.URL)
 	}
 	if filter.DueOnly {
 		where = append(where, "(next_earliest IS NULL OR next_earliest <= ?)")
 		args = append(args, time.Now().UTC())
 	}
-	// Categories share a column, so match them here.
 
 	q := `SELECT id, url, canonical_url, settings_key, title, categories, etag, last_modified,
 	             fail_count, last_status, last_error, last_success, last_fetched, next_earliest, asked_interval
@@ -61,7 +56,7 @@ func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter)
 
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
-		return nil, 0, firehose.Errorf(firehose.EINTERNAL, "sqlite: find feeds: %v", err)
+		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: find feeds: %v", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -69,32 +64,14 @@ func (s *FeedService) FindFeeds(ctx context.Context, filter firehose.FeedFilter)
 	for rows.Next() {
 		f, err := s.scanFeed(rows)
 		if err != nil {
-			return nil, 0, err
-		}
-		if filter.Category != nil && !firehose.ContainsCategory(f.Categories, *filter.Category) {
-			continue
+			return nil, err
 		}
 		feeds = append(feeds, f)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, firehose.Errorf(firehose.EINTERNAL, "sqlite: iterate feeds: %v", err)
+		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: iterate feeds: %v", err)
 	}
-
-	total := len(feeds)
-	feeds = page(feeds, filter.Offset, filter.Limit)
-	return feeds, total, nil
-}
-
-// FindFeedByURL implements firehose.FeedService.
-func (s *FeedService) FindFeedByURL(ctx context.Context, url string) (*firehose.Feed, error) {
-	feeds, _, err := s.FindFeeds(ctx, firehose.FeedFilter{URL: &url})
-	if err != nil {
-		return nil, err
-	}
-	if len(feeds) == 0 {
-		return nil, firehose.Errorf(firehose.ENOTFOUND, "feed %q not found", firehose.PublicURL(url))
-	}
-	return feeds[0], nil
+	return feeds, nil
 }
 
 // SyncFeeds implements firehose.FeedService. A feed keeps its fetch state, even
@@ -197,7 +174,7 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 }
 
 // UpdateFeed implements firehose.FeedService.
-func (s *FeedService) UpdateFeed(ctx context.Context, id int64, upd firehose.FeedUpdate) (*firehose.Feed, error) {
+func (s *FeedService) UpdateFeed(ctx context.Context, id int64, upd firehose.FeedUpdate) error {
 	var (
 		set  []string
 		args []any
@@ -252,30 +229,19 @@ func (s *FeedService) UpdateFeed(ctx context.Context, id int64, upd firehose.Fee
 	}
 
 	if len(set) == 0 {
-		return s.findFeedByID(ctx, id)
+		return nil
 	}
 
 	args = append(args, id)
 	q := "UPDATE feed SET " + strings.Join(set, ", ") + " WHERE id = ?"
 	res, err := s.db.ExecContext(ctx, q, args...)
 	if err != nil {
-		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: update feed %d: %v", id, err)
+		return firehose.Errorf(firehose.EINTERNAL, "sqlite: update feed %d: %v", id, err)
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, firehose.Errorf(firehose.ENOTFOUND, "feed id %d not found", id)
+		return firehose.Errorf(firehose.ENOTFOUND, "feed id %d not found", id)
 	}
-	return s.findFeedByID(ctx, id)
-}
-
-func (s *FeedService) findFeedByID(ctx context.Context, id int64) (*firehose.Feed, error) {
-	feeds, _, err := s.FindFeeds(ctx, firehose.FeedFilter{ID: &id})
-	if err != nil {
-		return nil, err
-	}
-	if len(feeds) == 0 {
-		return nil, firehose.Errorf(firehose.ENOTFOUND, "feed id %d not found", id)
-	}
-	return feeds[0], nil
+	return nil
 }
 
 // scanFeed reads one feed row.

@@ -11,14 +11,14 @@ var _ firehose.ItemService = (*ItemService)(nil)
 
 // ItemService is a mock firehose.ItemService.
 type ItemService struct {
-	FindItemsFn    func(ctx context.Context, filter firehose.ItemFilter) ([]*firehose.Item, int, error)
+	FindItemsFn    func(ctx context.Context, filter firehose.ItemFilter) ([]*firehose.Item, error)
 	ItemStatsFn    func(ctx context.Context) ([]firehose.ItemStat, error)
 	UpsertItemsFn  func(ctx context.Context, items []*firehose.Item) error
 	ReplaceItemsFn func(ctx context.Context, feedID int64, items []*firehose.Item) error
 	PurgeExpiredFn func(ctx context.Context, olderThan time.Time) (int, error)
 }
 
-func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter) ([]*firehose.Item, int, error) {
+func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter) ([]*firehose.Item, error) {
 	return s.FindItemsFn(ctx, filter)
 }
 

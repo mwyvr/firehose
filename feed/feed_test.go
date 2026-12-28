@@ -75,14 +75,14 @@ func newHarness(t *testing.T, due []*firehose.Feed) *harness {
 	t.Helper()
 	h := &harness{}
 	feeds := &mock.FeedService{
-		FindFeedsFn: func(ctx context.Context, filter firehose.FeedFilter) ([]*firehose.Feed, int, error) {
-			return due, len(due), nil
+		FindFeedsFn: func(ctx context.Context, filter firehose.FeedFilter) ([]*firehose.Feed, error) {
+			return due, nil
 		},
-		UpdateFeedFn: func(ctx context.Context, id int64, upd firehose.FeedUpdate) (*firehose.Feed, error) {
+		UpdateFeedFn: func(ctx context.Context, id int64, upd firehose.FeedUpdate) error {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.updates = append(h.updates, upd)
-			return nil, nil
+			return nil
 		},
 	}
 	items := &mock.ItemService{
@@ -550,7 +550,7 @@ func TestForceIgnoresBackoffGate(t *testing.T) {
 		h := newHarness(t, nil)
 		feeds := h.fetcher.feeds.(*mock.FeedService)
 		inner := feeds.FindFeedsFn
-		feeds.FindFeedsFn = func(ctx context.Context, f firehose.FeedFilter) ([]*firehose.Feed, int, error) {
+		feeds.FindFeedsFn = func(ctx context.Context, f firehose.FeedFilter) ([]*firehose.Feed, error) {
 			gotFilter = f
 			return inner(ctx, f)
 		}

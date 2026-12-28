@@ -47,7 +47,7 @@ const quietAfter = 7 * 24 * time.Hour
 
 // renderHealth writes the health page, firehose.html.
 func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav []navLink) error {
-	stored, _, err := r.feeds.FindFeeds(ctx, firehose.FeedFilter{})
+	stored, err := r.feeds.FindFeeds(ctx, firehose.FeedFilter{})
 	if err != nil {
 		return err
 	}

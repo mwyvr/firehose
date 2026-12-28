@@ -102,9 +102,9 @@ func (f *Fetcher) Run(ctx context.Context) error {
 	// Force still sends conditional requests, so unchanged feeds cost little.
 	filter := firehose.FeedFilter{DueOnly: !f.Force}
 	if f.Only != "" {
-		filter = firehose.FeedFilter{URL: &f.Only}
+		filter = firehose.FeedFilter{URL: f.Only}
 	}
-	due, _, err := f.feeds.FindFeeds(ctx, filter)
+	due, err := f.feeds.FindFeeds(ctx, filter)
 	if err != nil {
 		return err
 	}
@@ -175,7 +175,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 			continue
 		}
 		f.schedule(&res)
-		if _, err := f.feeds.UpdateFeed(ctx, res.feed.ID, res.upd); err != nil {
+		if err := f.feeds.UpdateFeed(ctx, res.feed.ID, res.upd); err != nil {
 			_, _ = fmt.Fprintf(f.Log, "cache write: %s: %v\n", firehose.PublicURL(res.feed.URL), err)
 			if firstErr == nil {
 				firstErr = err
