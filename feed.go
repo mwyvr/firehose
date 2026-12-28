@@ -23,8 +23,6 @@ type Feed struct {
 
 	// From the config. Those marked "config" are not stored in the cache, so each run
 	// adds them again.
-	Body           string            // unused
-	ExcerptImage   string            // unused
 	Exclude        []string          // config
 	RewriteHost    map[string]string // config: wrong host -> right host
 	IncludeURL     []string          // config

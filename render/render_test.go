@@ -145,6 +145,9 @@ func TestRenderAllSemanticOutput(t *testing.T) {
 		t.Error("health page leaked into the nav")
 	}
 	health := readFile(t, filepath.Join(cfg.Settings.OutputDir, "firehose.html"))
+	if !strings.Contains(health, "<title>firehose :: health</title>") {
+		t.Error("the health page's title does not name it")
+	}
 	if !strings.Contains(health, `<span class="health__cats">tech</span>`) {
 		t.Error("health page missing feed categories reminder")
 	}

@@ -14,7 +14,6 @@ import (
 
 // Probe is what `firehose test` learned about a feed. It doesn't touch the cache.
 type Probe struct {
-	RequestURL     string
 	FinalURL       string
 	Hops           []ProbeHop
 	ChainPermanent bool   // every one permanent, so a fetch would remember FinalURL
@@ -77,7 +76,7 @@ type ProbeRequest struct {
 // returns a Probe, with whatever it learned before any error.
 func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest) (*Probe, error) {
 	feedURL := preq.URL
-	p := &Probe{RequestURL: feedURL, FinalURL: feedURL}
+	p := &Probe{FinalURL: feedURL}
 	if preq.Timezone != "" {
 		if _, err := time.LoadLocation(preq.Timezone); err != nil {
 			return p, firehose.Errorf(firehose.EINVALID, "bad timezone %q: %v", preq.Timezone, err)

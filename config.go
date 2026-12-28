@@ -308,8 +308,6 @@ func (c *Config) ToFeeds() []*Feed {
 			URL:            fc.URL,
 			Title:          fc.Title,
 			Categories:     fc.Categories,
-			Body:           string(fc.Body),
-			ExcerptImage:   string(fc.ExcerptImage),
 			Exclude:        fc.Exclude,
 			Include:        fc.Include,
 			StripSelectors: fc.StripSelectors,
