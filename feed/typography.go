@@ -2,6 +2,7 @@ package feed
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -23,14 +24,21 @@ func normalizeTypography(fragment string) string {
 		return fragment
 	}
 	var buf bytes.Buffer
-	var prev rune // last character of the text so far, across inline elements
+	var before quoteState
 	for _, n := range nodes {
-		normalizeNode(n, &prev)
+		normalizeNode(n, &before)
 		if err := html.Render(&buf, n); err != nil {
 			return fragment
 		}
 	}
 	return htmlx.Rewrite(buf.String())
+}
+
+// quoteState is what a quote's direction depends on: the text before it in its
+// block, across inline elements.
+type quoteState struct {
+	prev           rune // the last character, or 0 at the start of a block
+	double, single bool // inside a quotation of that kind
 }
 
 // inlineElements do not interrupt a run of text.
@@ -40,71 +48,101 @@ var inlineElements = map[atom.Atom]bool{
 	atom.Code: true, atom.Span: true,
 }
 
-func normalizeNode(n *html.Node, prev *rune) {
+func normalizeNode(n *html.Node, before *quoteState) {
 	if n.Type == html.TextNode {
-		n.Data = smartenAfter(*prev, n.Data)
-		if r, size := utf8.DecodeLastRuneInString(n.Data); size > 0 {
-			*prev = r
-		}
+		n.Data = before.smarten(n.Data)
 		return
 	}
 	block := n.Type == html.ElementNode && !inlineElements[n.DataAtom]
 	if block {
-		*prev = 0
-		defer func() { *prev = 0 }()
+		*before = quoteState{}
+		defer func() { *before = quoteState{} }()
 	}
 	if n.Type == html.ElementNode && (n.DataAtom == atom.Pre || n.DataAtom == atom.Code) {
 		// Never transform inside code, but a quote after it needs to know
 		// what it follows.
 		if r, size := utf8.DecodeLastRuneInString(textOf(n)); size > 0 {
-			*prev = r
+			before.prev = r
 		}
 		return
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		normalizeNode(c, prev)
+		normalizeNode(c, before)
 	}
 }
 
-// smartenAfter does it for one run of text. prev is the character before it, or 0
-// at the start of a block. An apostrophe between letters is always a right quote.
-func smartenAfter(prev rune, s string) string {
+// smarten does it for one run of text. An apostrophe between letters is always a
+// right quote.
+func (q *quoteState) smarten(s string) string {
 	s = strings.ReplaceAll(s, "...", "\u2026")
 	s = strings.ReplaceAll(s, "---", "\u2014")
 	s = strings.ReplaceAll(s, "--", "\u2014")
 
-	if !strings.ContainsAny(s, `"'`) {
+	if !strings.ContainsAny(s, quotes) {
+		if r, size := utf8.DecodeLastRuneInString(s); size > 0 {
+			q.prev = r
+		}
 		return s
 	}
 
 	var b strings.Builder
 	b.Grow(len(s))
 	for i, r := range s {
+		var next string
+		if strings.ContainsRune(quotes, r) {
+			next = s[i+utf8.RuneLen(r):]
+		}
 		switch r {
 		case '"':
 			r = '\u201d' // ”
-			if opensQuote(prev, s[i+1:]) || prev == '\u2018' {
+			if q.opens(next, q.double) || q.prev == '\u2018' || q.prev == '-' && startsWord(next, q.double) {
 				r = '\u201c' // “
 			}
 		case '\'':
 			r = '\u2019' // ’
-			if opensQuote(prev, s[i+1:]) || prev == '\u201c' {
+			if (q.opens(next, q.single) || q.prev == '\u201c') && !decade.MatchString(next) {
 				r = '\u2018' // ‘
 			}
 		}
+		switch r {
+		case '\u201c', '\u201d':
+			q.double = r == '\u201c'
+		case '\u2018':
+			q.single = true
+		case '\u2019':
+			if after, _ := utf8.DecodeRuneInString(next); !unicode.IsLetter(after) {
+				q.single = false
+			}
+		}
 		b.WriteRune(r)
-		prev = r
+		q.prev = r
 	}
 	return b.String()
 }
 
-// opensQuote reports whether a quote between prev and next opens: at the start
-// of a block, after whitespace or an opening bracket or dash, or between an
-// ellipsis and a word.
-func opensQuote(prev rune, next string) bool {
-	if prev == '\u2026' {
-		r, _ := utf8.DecodeRuneInString(next)
-		return unicode.IsLetter(r) || unicode.IsDigit(r)
+const quotes = `"'` + "\u201c\u201d\u2018\u2019"
+
+// decade matches the rest of '90s after its apostrophe.
+var decade = regexp.MustCompile(`^[0-9]{2}s\b`)
+
+// opens reports whether a quote before next opens: at the start of a block, after
+// whitespace or an opening bracket, or before a word after a dash or ellipsis.
+// inside tells whether a quotation of its kind is open.
+func (q *quoteState) opens(next string, inside bool) bool {
+	switch q.prev {
+	case '\u2026', '\u2014', '\u2013':
+		return startsWord(next, inside)
 	}
-	return prev == 0 || unicode.IsSpace(prev) || strings.ContainsRune("([{\u2014\u2013", prev)
+	return q.prev == 0 || unicode.IsSpace(q.prev) || strings.ContainsRune("([{", q.prev)
+}
+
+// startsWord reports whether next goes on with a word. If it doesn't tell, as at a
+// tag or another quote, it does unless a quotation is open.
+func startsWord(next string, inside bool) bool {
+	if next == "" {
+		return !inside
+	}
+	r, _ := utf8.DecodeRuneInString(next)
+	return unicode.IsLetter(r) || unicode.IsDigit(r) ||
+		!inside && (unicode.Is(unicode.Sc, r) || strings.ContainsRune("([{"+quotes, r))
 }

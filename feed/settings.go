@@ -29,7 +29,8 @@ import (
 // 7: full texts with nothing to see, more tracking pixels.
 // 8: stray percent signs, unusable item links, "#" images.
 // 9: logins in addresses.
-const pipelineVersion = 9
+// 10: quotes after dashes, decades.
+const pipelineVersion = 10
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means
