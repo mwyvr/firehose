@@ -23,6 +23,10 @@ var highlightFormatter = chromahtml.New(chromahtml.WithClasses(true))
 // lexers slow down quadratically on some input.
 const highlightBudget = 5 * time.Second
 
+// highlightMax is the longest code to highlight, in bytes. The budget can't stop a
+// lexer partway, and some take seconds over a megabyte.
+const highlightMax = 100 << 10
+
 // highlight colours code blocks that declare their language. It subtracts the time
 // it takes from budget; once that is spent, code stays plain.
 func highlight(fragment string, budget *time.Duration) string {
@@ -92,19 +96,22 @@ func highlightPre(pre *html.Node, budget *time.Duration) []*html.Node {
 			return nil
 		}
 	}
+	if holdsLinkOrImage(code) {
+		return nil // only the text would survive
+	}
 	lexer := lexers.Get(lang)
 	if lexer == nil {
 		return nil // an unknown language stays plain
 	}
 
-	if *budget <= 0 {
+	src := strings.TrimRight(textOf(code), "\n")
+	if *budget <= 0 || len(src) > highlightMax {
 		return nil
 	}
 	start := time.Now()
 	defer func() { *budget -= time.Since(start) }()
 	timed := &timedLexer{Lexer: lexer, deadline: start.Add(*budget)}
 
-	src := strings.TrimRight(textOf(code), "\n")
 	iterator, err := chroma.Coalesce(timed).Tokenise(nil, src)
 	if err != nil {
 		return nil
@@ -119,6 +126,17 @@ func highlightPre(pre *html.Node, budget *time.Duration) []*html.Node {
 		return nil
 	}
 	return repl
+}
+
+// holdsLinkOrImage reports whether n contains an image, or a link with text; empty
+// links are line anchors.
+func holdsLinkOrImage(n *html.Node) bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.DataAtom == atom.Img || c.DataAtom == atom.A && strings.TrimSpace(textOf(c)) != "" || holdsLinkOrImage(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // timedLexer ends its token stream at a deadline.

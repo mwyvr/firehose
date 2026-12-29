@@ -90,7 +90,7 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 		fmt.Printf("dates: %d of %d items name no time zone (%s assumed)\n", p.DatesRescued, p.ItemCount, p.Timezone)
 	}
 	if p.DatesUnparsed > 0 {
-		fmt.Printf("dates: %d of %d items have NO parseable date — those are dated\n", p.DatesUnparsed, p.ItemCount)
+		fmt.Printf("dates: %d of %d items have NO usable date — those are dated\n", p.DatesUnparsed, p.ItemCount)
 		fmt.Println("       by when they were first fetched")
 	}
 	if p.First != nil {
@@ -105,7 +105,7 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 		case feed.DateRescued:
 			fmt.Printf("    published: %s (no time zone given, %s assumed)\n", it.Published, p.Timezone)
 		default:
-			fmt.Printf("    published: UNPARSED raw=%q\n", it.PublishedRaw)
+			fmt.Printf("    published: NO usable date, raw=%q\n", it.PublishedRaw)
 		}
 		if it.FullContent {
 			fmt.Println("    content:   full (content:encoded present) — excerpt+expand eligible")

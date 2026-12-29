@@ -143,7 +143,7 @@ var blocks = map[atom.Atom]bool{
 // h1 and h2 become h3, and text directly inside a container becomes a paragraph.
 func keepBlocks(n *html.Node) {
 	switch n.DataAtom {
-	case atom.Pre, atom.P, atom.Figure:
+	case atom.Pre, atom.P:
 		return // no paragraphs in these
 	case atom.H1, atom.H2:
 		n.Data, n.DataAtom = "h3", atom.H3
@@ -175,11 +175,16 @@ func oneContent(n *html.Node) bool {
 	return count < 2
 }
 
-// wrapText puts each run of inline content directly inside n in a paragraph.
+// wrapText puts each run of inline content directly inside n in a paragraph, but
+// in a figure only text, as its images already stand apart.
 func wrapText(n *html.Node) {
+	worthy := hasContent
+	if inFigure(n) {
+		worthy = func(n *html.Node) bool { return strings.TrimSpace(textOf(n)) != "" }
+	}
 	var run []*html.Node
 	flush := func(before *html.Node) {
-		if slices.ContainsFunc(run, hasContent) {
+		if slices.ContainsFunc(run, worthy) {
 			p := &html.Node{Type: html.ElementNode, Data: "p", DataAtom: atom.P}
 			n.InsertBefore(p, before)
 			for _, c := range run {
@@ -197,6 +202,15 @@ func wrapText(n *html.Node) {
 		run = append(run, c)
 	}
 	flush(nil)
+}
+
+func inFigure(n *html.Node) bool {
+	for ; n != nil; n = n.Parent {
+		if n.DataAtom == atom.Figure {
+			return true
+		}
+	}
+	return false
 }
 
 // holdsBlock reports whether n is, or contains, a block element.
@@ -296,14 +310,15 @@ func stripNodes(n *html.Node, strip []cascadia.SelectorGroup) {
 	}
 }
 
-// dropEmptyImages removes trackers, declared no larger than 1x1, and images with
-// a blank or "#" address, which would resolve to the page itself.
+// dropEmptyImages removes trackers, declared no larger than 1x1, and images whose
+// address can't be published: blank, "#" (the page itself), or not a web address,
+// such as "data:".
 func dropEmptyImages(n *html.Node) {
 	var next *html.Node
 	for c := n.FirstChild; c != nil; c = next {
 		next = c.NextSibling
 		if c.Type == html.ElementNode && c.DataAtom == atom.Img &&
-			(blankSrc(c) || tiny(c, "width") && tiny(c, "height")) {
+			(unusableSrc(c) || tiny(c, "width") && tiny(c, "height")) {
 			n.RemoveChild(c)
 			continue
 		}
@@ -311,11 +326,11 @@ func dropEmptyImages(n *html.Node) {
 	}
 }
 
-func blankSrc(n *html.Node) bool {
+func unusableSrc(n *html.Node) bool {
 	for _, a := range n.Attr {
 		if a.Key == "src" {
 			src := strings.TrimSpace(a.Val)
-			return src == "" || src[0] == '#'
+			return src == "" || src[0] == '#' || !relativeOr(src, "http", "https")
 		}
 	}
 	return true

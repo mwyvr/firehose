@@ -30,6 +30,14 @@
 - Fixed: a story that feeds link to by both `http` and `https` shows once.
 - Fixed: `check` compares categories exactly as pages do, which matters for some
   Greek and Turkish names.
+- Fixed: when a feed lists a story twice, a dated copy beats an undated one, and at
+  the same date the full text beats a teaser.
+- Fixed: images embedded as `data:` no longer show as broken or hide the
+  description, and blocks inside a figure no longer run together.
+- Code blocks holding links or images, or over 100 KB, are not highlighted.
+- Fixed: excerpts drop empty tables and paragraphs, and keep the words around an
+  image apart. Chinese and Japanese are shortened, counting each character.
+- Fixed: `firehose test` reports a date too far ahead as unusable, as a fetch does.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

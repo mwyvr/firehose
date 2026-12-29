@@ -37,7 +37,7 @@ type Probe struct {
 	// fetch.
 	DatesFeed     int
 	DatesRescued  int
-	DatesUnparsed int
+	DatesUnparsed int // or too far ahead
 	First         *ProbeItem
 }
 
@@ -160,11 +160,12 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 	p.ItemCount = len(parsed.Items)
 	p.Asks = Asks(askedInterval(parsed), 0)
 
+	now := time.Now()
 	for _, it := range parsed.Items {
 		if it == nil {
 			continue
 		}
-		switch _, tier := resolvePublished(it, loc); tier {
+		switch _, tier := usableDate(it, now, loc); tier {
 		case DateFromFeed:
 			p.DatesFeed++
 		case DateRescued:
@@ -181,7 +182,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 		clean, words := sanitize(raw, base, nil)
 		summary, _ := sanitize(summaryRaw, base, nil)
 		lead := leadImage(it, clean, summary, base)
-		published, tier := resolvePublished(it, loc)
+		published, tier := usableDate(it, now, loc)
 		p.First = &ProbeItem{
 			Title:         plainTitle(it.Title),
 			Link:          link,

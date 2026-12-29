@@ -17,7 +17,7 @@ import (
 
 // convert turns a document's entries into items and counts those it skips, by
 // reason. base is the document's address, for relative links. Of entries sharing a
-// GUID, the newest stays.
+// GUID, the best copy stays.
 func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, now time.Time, strip []cascadia.SelectorGroup) ([]*firehose.Item, map[skip]int) {
 	loc := feedLocation(fd.Timezone)
 	cutoff := now.Add(-f.cfg.Settings.CacheRetention.D())
@@ -35,7 +35,7 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 			continue
 		}
 		if i, dup := byGUID[item.GUID]; dup {
-			if item.Published.After(items[i].Published) {
+			if betterCopy(item, items[i]) {
 				items[i] = item
 			}
 			continue
@@ -44,6 +44,18 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 		items = append(items, item)
 	}
 	return items, skipped
+}
+
+// betterCopy reports whether a should replace b, a copy of the same entry: a real
+// date beats none, then the newer wins, then the full text.
+func betterCopy(a, b *firehose.Item) bool {
+	if a.Undated != b.Undated {
+		return b.Undated
+	}
+	if !a.Published.Equal(b.Published) {
+		return a.Published.After(b.Published)
+	}
+	return a.FullContent && !b.FullContent
 }
 
 // skip is why an entry was not kept.
@@ -222,13 +234,22 @@ func (f *Fetcher) renderVoice(raw, summaryRaw, base string, strip []cascadia.Sel
 
 // publishedTime is the entry's date, or now if it has none that is usable.
 func publishedTime(entry *gofeed.Item, now time.Time, loc *time.Location) (published time.Time, undated bool) {
-	// A year past 9999 (an offset can push 9999-12-31 there) cannot be read
-	// back from the cache, and one well ahead would head the river until then,
-	// so such dates count as no date. A day allows for clocks and time zones.
-	if t, tier := resolvePublished(entry, loc); tier != DateNone && !t.After(now.Add(24*time.Hour)) {
+	if t, tier := usableDate(entry, now, loc); tier != DateNone {
 		return t, false
 	}
 	return now, true
+}
+
+// usableDate is resolvePublished, with a date well ahead of now as DateNone.
+func usableDate(entry *gofeed.Item, now time.Time, loc *time.Location) (time.Time, string) {
+	// A year past 9999 (an offset can push 9999-12-31 there) cannot be read
+	// back from the cache, and one well ahead would head the river until then,
+	// so such dates count as no date. A day allows for clocks and time zones.
+	t, tier := resolvePublished(entry, loc)
+	if t.After(now.Add(24 * time.Hour)) {
+		return time.Time{}, DateNone
+	}
+	return t, tier
 }
 
 // entryGUID is what identifies an entry: its GUID, else its link, else its title.

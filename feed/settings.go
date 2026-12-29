@@ -30,7 +30,8 @@ import (
 // 8: stray percent signs, unusable item links, "#" images.
 // 9: logins in addresses.
 // 10: quotes after dashes, decades.
-const pipelineVersion = 10
+// 11: repeated entries, "data:" images, blocks in figures, links in code.
+const pipelineVersion = 11
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means
