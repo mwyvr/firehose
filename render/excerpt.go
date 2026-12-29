@@ -2,8 +2,11 @@ package render
 
 import (
 	"bytes"
+	"math"
+	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/mwyvr/firehose"
 	"github.com/mwyvr/firehose/feed"
@@ -18,32 +21,11 @@ import (
 //
 // It cuts the parsed tree, never the HTML text, and sanitizes the result.
 func excerpt(it *firehose.Item, words int, image firehose.ExcerptImage) string {
-	src := it.SummaryHTML
-	if !hasText(truncateWords(src, words)) {
-		src = it.BodyHTML
+	text := truncateWords(it.SummaryHTML, words)
+	if text == "" {
+		text = truncateWords(it.BodyHTML, words)
 	}
-	if strings.TrimSpace(src) == "" {
-		return leadImageHTML(it, image) // no text, but maybe an image
-	}
-
-	truncated := truncateWords(src, words)
-	out := leadImageHTML(it, image) + feed.Clean(truncated)
-	return out
-}
-
-// hasText reports whether a fragment has any text.
-func hasText(fragment string) bool {
-	tok := html.NewTokenizer(strings.NewReader(fragment))
-	for {
-		switch tok.Next() {
-		case html.ErrorToken:
-			return false
-		case html.TextToken:
-			if len(bytes.TrimSpace(tok.Text())) > 0 {
-				return true
-			}
-		}
-	}
+	return leadImageHTML(it, image) + feed.Clean(text)
 }
 
 // leadImageHTML returns the item's lead image if image asks for it, else "".
@@ -59,7 +41,7 @@ func leadImageHTML(it *firehose.Item, image firehose.ExcerptImage) string {
 }
 
 // truncateWords keeps the first budget words of a fragment, without its images and
-// code blocks, and marks the cut with an ellipsis.
+// code blocks, and marks the cut with an ellipsis. It returns "" if no text is left.
 func truncateWords(fragment string, budget int) string {
 	ctxNode := &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
 	nodes, err := html.ParseFragment(strings.NewReader(fragment), ctxNode)
@@ -73,33 +55,20 @@ func truncateWords(fragment string, budget int) string {
 		return strings.Join(fields, " ")
 	}
 
-	total := 0
+	root := &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
 	for _, n := range nodes {
-		total += proseWords(n)
+		root.AppendChild(n)
 	}
-
-	remaining := budget
-	var keep []*html.Node
-	for _, n := range nodes {
-		if remaining <= 0 {
-			break
-		}
-		if kept := prune(n, &remaining); kept != nil {
-			keep = append(keep, kept)
-		}
+	total, remaining := proseWords(root), budget
+	if prune(root, &remaining) == nil {
+		return ""
 	}
-
-	// A cut between elements leaves no ellipsis behind; add it.
 	if total > budget {
-		for i := len(keep) - 1; i >= 0; i-- {
-			if markCut(keep[i]) {
-				break
-			}
-		}
+		markCut(root) // a cut between elements leaves no ellipsis behind
 	}
 
 	var buf bytes.Buffer
-	for _, n := range keep {
+	for n := root.FirstChild; n != nil; n = n.NextSibling {
 		if err := html.Render(&buf, n); err != nil {
 			return fragment
 		}
@@ -111,7 +80,8 @@ func truncateWords(fragment string, budget int) string {
 func proseWords(n *html.Node) int {
 	switch {
 	case n.Type == html.TextNode:
-		return len(strings.Fields(n.Data))
+		_, words, _ := truncateText(n.Data, math.MaxInt)
+		return words
 	case n.DataAtom == atom.Pre || n.DataAtom == atom.Img || n.DataAtom == atom.Figure:
 		return 0
 	}
@@ -144,35 +114,56 @@ func markCut(n *html.Node) bool {
 }
 
 // truncateText cuts s after budget words and keeps its white space as it is. The
-// space at the start may be all that separates it from a link before it.
+// space at the start may be all that separates it from a link before it. Chinese
+// and Japanese put no spaces between words, so there each character is one.
 func truncateText(s string, budget int) (out string, used int, cut bool) {
-	count := 0
 	inWord := false
 	for i, r := range s {
 		if unicode.IsSpace(r) {
-			if inWord {
-				inWord = false
-				if count == budget && strings.TrimSpace(s[i:]) != "" {
-					return s[:i] + "\u2026", budget, true
-				}
-			}
+			inWord = false
 			continue
 		}
-		if !inWord {
-			inWord = true
-			count++
+		if !inWord || unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) {
+			if used == budget {
+				return strings.TrimRightFunc(s[:i], unicode.IsSpace) + "\u2026", used, true
+			}
+			used++
 		}
+		inWord = true
 	}
-	return s, count, false
+	return s, used, false
 }
 
-// hasContent reports whether n holds text, a line break or a rule.
+// inline are the kept elements that sit within a line of text.
+var inline = map[atom.Atom]bool{
+	atom.A: true, atom.Code: true, atom.Em: true, atom.Strong: true, atom.B: true,
+	atom.I: true, atom.Sub: true, atom.Sup: true, atom.Del: true, atom.Mark: true,
+}
+
+// hasContent reports whether n holds text or, within a line, a line break.
 func hasContent(n *html.Node) bool {
+	return hasText(n) || inline[n.DataAtom] && holds(n, atom.Br)
+}
+
+func hasText(n *html.Node) bool {
 	if n.Type == html.TextNode {
 		return strings.TrimSpace(n.Data) != ""
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if c.DataAtom == atom.Br || c.DataAtom == atom.Hr || hasContent(c) {
+		if hasText(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// holds reports whether n is, or contains, one of the elements.
+func holds(n *html.Node, elements ...atom.Atom) bool {
+	if n.Type == html.ElementNode && slices.Contains(elements, n.DataAtom) {
+		return true
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if holds(c, elements...) {
 			return true
 		}
 	}
@@ -188,15 +179,16 @@ func prune(n *html.Node, remaining *int) *html.Node {
 	switch n.Type {
 	case html.TextNode:
 		out, used, cut := truncateText(n.Data, *remaining)
-		if !cut {
-			*remaining -= used
-			return n
-		}
 		n.Data = out
-		*remaining = 0
+		*remaining -= used
+		if cut {
+			*remaining = 0
+		}
 		return n
 	case html.ElementNode:
 		switch n.DataAtom {
+		case atom.Br, atom.Hr:
+			return n
 		case atom.Pre, atom.Img, atom.Figure:
 			// Never cut a code block. The lead image is added separately.
 			return nil
@@ -206,16 +198,30 @@ func prune(n *html.Node, remaining *int) *html.Node {
 	}
 
 	var next *html.Node
-	dropped := false
 	for c := n.FirstChild; c != nil; c = next {
 		next = c.NextSibling
-		if *remaining <= 0 || prune(c, remaining) == nil {
-			n.RemoveChild(c)
-			dropped = true
+		apart := holds(c, atom.Img, atom.Pre, atom.Figure)
+		if *remaining > 0 && prune(c, remaining) != nil {
+			continue
 		}
+		if apart && *remaining > 0 && c.PrevSibling != nil && startsWord(next) {
+			// It kept the words on either side apart.
+			n.InsertBefore(&html.Node{Type: html.TextNode, Data: " "}, c)
+		}
+		n.RemoveChild(c)
 	}
-	if dropped && !hasContent(n) && n.DataAtom != atom.Td && n.DataAtom != atom.Th {
-		return nil // it held only what was dropped
+	// An emptied cell keeps the ones after it in their columns.
+	if !hasContent(n) && n.DataAtom != atom.Td && n.DataAtom != atom.Th {
+		return nil
 	}
 	return n
+}
+
+// startsWord reports whether n is an element or text that starts with a word.
+func startsWord(n *html.Node) bool {
+	if n == nil || n.Type != html.TextNode {
+		return n != nil
+	}
+	r, _ := utf8.DecodeRuneInString(n.Data)
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
