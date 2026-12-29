@@ -20,13 +20,16 @@ var trackerParams = map[string]bool{
 }
 
 // canonicalItemURL is raw without what doesn't change the page it leads to: the
-// fragment, tracking parameters, and the case of scheme and host.
+// fragment, tracking parameters, http instead of https, and the case of the host.
 func canonicalItemURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
 		return raw
 	}
 	u.Scheme = strings.ToLower(u.Scheme)
+	if u.Scheme == "http" {
+		u.Scheme = "https"
+	}
 	u.Host = strings.ToLower(u.Host)
 	u.Fragment = ""
 	u.ForceQuery = false // a bare trailing "?" names the same page

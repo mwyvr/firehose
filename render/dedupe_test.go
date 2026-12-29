@@ -18,7 +18,7 @@ func TestCanonicalItemURL(t *testing.T) {
 		{"fragment dropped", "https://x.example/a#comments", "https://x.example/a"},
 		{"host lowercased", "https://News.Gov.BC.CA/releases/1", "https://news.gov.bc.ca/releases/1"},
 		{"trailing slash preserved", "https://x.example/a/", "https://x.example/a/"},
-		{"scheme preserved", "http://x.example/a", "http://x.example/a"},
+		{"http is https", "HTTP://x.example/a", "https://x.example/a"},
 		{"garbage passthrough", "::not a url::", "::not a url::"},
 	}
 	for _, tc := range cases {

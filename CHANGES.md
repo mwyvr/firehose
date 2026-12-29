@@ -27,6 +27,7 @@
   published.
 - Fixed: quotes after an interrupted sentence (`"I was--" he said`) and after a
   hyphen (`non-"native"`) face the right way, and `'90s` gets an apostrophe.
+- Fixed: a story that feeds link to by both `http` and `https` shows once.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:
