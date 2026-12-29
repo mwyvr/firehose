@@ -234,3 +234,26 @@ func TestNegativeFetchEveryRejected(t *testing.T) {
 		t.Error("accepted")
 	}
 }
+
+func TestCategoryCheckAgreesWithPages(t *testing.T) {
+	for _, tt := range []struct {
+		page, feed string
+		ok         bool
+	}{
+		{"News", "news", true},
+		{"ΕΙΔΗΣΕΙΣ", "ειδησεις", true},  // final sigma
+		{"Istanbul", "İstanbul", false}, // dotted I is another letter
+	} {
+		c := DefaultConfig()
+		c.Settings.OutputDir, c.Settings.CacheDB = "/out", "/var/c.db"
+		c.Outputs = []OutputConf{{Name: "a", File: "index.html", Categories: []string{tt.page}}}
+		c.Feeds = []FeedConf{{URL: "https://e.example/f", Categories: []string{tt.feed}}}
+		err := c.Validate()
+		if (err == nil) != tt.ok {
+			t.Errorf("page %q, feed %q: err = %v, want ok %v", tt.page, tt.feed, err, tt.ok)
+		}
+		if CategoriesIntersect(c.Feeds[0].Categories, c.Outputs[0].Categories) != tt.ok {
+			t.Errorf("page %q, feed %q: page match differs", tt.page, tt.feed)
+		}
+	}
+}

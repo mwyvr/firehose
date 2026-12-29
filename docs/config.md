@@ -71,7 +71,7 @@ Only `url` is required.
 
 | Option            | Example                       | What it does |
 | ----------------- | ----------------------------- | ------------ |
-| `url`             | `"https://example.org/feed"`  | The feed's address, or `file://` and a full path for a local file. |
+| `url`             | `"https://example.org/feed"`  | The feed's address, or `file://` and a full path for a local file. Links in a local file must be full addresses. |
 | `title`           | `"The Paper"`                 | Replaces the feed's own title. |
 | `categories`      | `["local", "news"]`           | The sections it appears in. |
 | `body`            | `"excerpt"`                   | `title`, `excerpt`, `full`, or `excerpt+expand`. |

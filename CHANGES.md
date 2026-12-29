@@ -28,6 +28,8 @@
 - Fixed: quotes after an interrupted sentence (`"I was--" he said`) and after a
   hyphen (`non-"native"`) face the right way, and `'90s` gets an apostrophe.
 - Fixed: a story that feeds link to by both `http` and `https` shows once.
+- Fixed: `check` compares categories exactly as pages do, which matters for some
+  Greek and Turkish names.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

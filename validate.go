@@ -70,7 +70,7 @@ func (c *Config) Validate() error {
 		return Errorf(EINVALID, "settings.cache_db %q is a file firehose writes to output_dir", s.CacheDB)
 	}
 	seenName := map[string]bool{}
-	selected := map[string]bool{} // categories some page shows
+	var selected []string // categories on some page
 	haveAll := false
 
 	for i := range c.Outputs {
@@ -125,7 +125,7 @@ func (c *Config) Validate() error {
 			if cat == "*" {
 				haveAll = true
 			} else {
-				selected[strings.ToLower(cat)] = true
+				selected = append(selected, cat)
 			}
 		}
 	}
@@ -227,7 +227,7 @@ func (c *Config) Validate() error {
 				return Errorf(EINVALID, "feed %s: has no categories and there is no ALL river to show it", PublicURL(fd.URL))
 			}
 			for _, cat := range fd.Categories {
-				if !selected[strings.ToLower(cat)] {
+				if !ContainsCategory(selected, cat) {
 					return Errorf(EINVALID,
 						"feed %s: category %q is not selected by any output and there is no ALL river",
 						PublicURL(fd.URL), cat)
