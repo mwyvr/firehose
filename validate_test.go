@@ -271,3 +271,13 @@ func TestFilesThatDifferInCase(t *testing.T) {
 		}
 	}
 }
+
+func TestRewriteHostKeysAreDistinct(t *testing.T) {
+	c := DefaultConfig()
+	c.Settings.OutputDir, c.Settings.CacheDB = "o", "c"
+	c.Outputs = []OutputConf{{Name: "all", File: "a.html"}}
+	c.Feeds = []FeedConf{{URL: "https://x.example/f", RewriteHost: map[string]string{"b.example": "c.example", "B.example": "d.example"}}}
+	if err := c.Validate(); err == nil {
+		t.Error("two rules for one host pass")
+	}
+}

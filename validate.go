@@ -188,12 +188,18 @@ func (c *Config) Validate() error {
 		if fd.URL == "" {
 			return Errorf(EINVALID, "feed[%d]: url is required", i)
 		}
+		seenHost := map[string]bool{}
 		for from, to := range fd.RewriteHost {
 			if !bareHostname(from) || !bareHostname(to) {
 				return Errorf(EINVALID,
 					"feed %s: rewrite_host entries must map bare hostname to bare hostname, got %q = %q",
 					PublicURL(fd.URL), from, to)
 			}
+			host := strings.ToLower(from)
+			if seenHost[host] {
+				return Errorf(EINVALID, "feed %s: rewrite_host lists %q twice", PublicURL(fd.URL), host)
+			}
+			seenHost[host] = true
 		}
 		if IsLocalFeed(fd.URL) && !strings.HasPrefix(LocalFeedPath(fd.URL), "/") {
 			return Errorf(EINVALID,

@@ -50,6 +50,7 @@
   and a cut right after an ellipsis adds no second one.
 - Fixed: a run started during another waits instead of failing with "database is
   locked".
+- `check` rejects `rewrite_host` hosts that differ only in case.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

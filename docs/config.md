@@ -79,7 +79,7 @@ Only `url` is required.
 | `display_window`  | `"720h"`                      | How long its stories show. At most `cache_retention`. |
 | `max_items`       | `5`                           | Most stories it may have on a page, and in that page's Atom feed. 0 is no limit. |
 | `atom`            | `"excerpt"`                   | What the Atom feeds carry of it: `none`, `title`, `excerpt`, or `full`. Only pages that have an Atom feed. |
-| `exclude`         | `["sponsored"]`               | Drops stories with any of these words in the title or text. |
+| `exclude`         | `["sponsored"]`               | Drops stories with any of these in the title or text. |
 | `exclude_url`     | `["/sports/"]`                | Drops stories with any of these in the link. |
 | `include`         | `["peace river"]`             | Keeps only stories that match an `include` or `include_url`. |
 | `include_url`     | `["/west/"]`                  | The same, for the link. |
@@ -90,7 +90,9 @@ Only `url` is required.
 | `user_agent`      | `"Mozilla/5.0 ..."`           | Replaces firehose's own, for sites that block it. |
 | `headers`         | `{ "Accept-Language" = "fr" }` | Extra request headers. |
 
-Text matching ignores case. Excludes win over includes.
+Text matching ignores case and finds words inside others: `"ads"` also drops
+"roads". Put spaces around a word, `" ads "`, to match only the whole word; that
+misses it before punctuation, as in "ads,". Excludes win over includes.
 
 ## `[[output]]`
 
