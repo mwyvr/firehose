@@ -46,6 +46,8 @@
   file firehose writes, as `STYLE.CSS` does. A Mac treats them as one file.
 - Fixed: stories without a GUID that share a link or a title no longer hide each
   other. Those with neither GUID nor link may show twice until the old copy expires.
+- Fixed: an excerpt of very deeply nested HTML can't swallow the rest of the page,
+  and a cut right after an ellipsis adds no second one.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

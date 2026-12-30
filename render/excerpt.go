@@ -46,13 +46,7 @@ func truncateWords(fragment string, budget int) string {
 	ctxNode := &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
 	nodes, err := html.ParseFragment(strings.NewReader(fragment), ctxNode)
 	if err != nil {
-		// Cut it as plain text; the caller sanitizes the result.
-		fields := strings.Fields(fragment)
-		if len(fields) > budget {
-			fields = fields[:budget]
-			return strings.Join(fields, " ") + "\u2026"
-		}
-		return strings.Join(fields, " ")
+		return truncatePlain(fragment, budget) // nested too deeply
 	}
 
 	root := &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
@@ -74,6 +68,27 @@ func truncateWords(fragment string, budget int) string {
 		}
 	}
 	return htmlx.Rewrite(buf.String())
+}
+
+// truncatePlain is truncateWords for a fragment that doesn't parse. It keeps only the
+// text: cutting the HTML could leave tags open around the rest of the page.
+func truncatePlain(fragment string, budget int) string {
+	var text strings.Builder
+	tokens := html.NewTokenizer(strings.NewReader(fragment))
+	for {
+		switch tokens.Next() {
+		case html.ErrorToken:
+			out, _, _ := truncateText(strings.Join(strings.Fields(text.String()), " "), budget)
+			if out == "" {
+				return ""
+			}
+			return "<p>" + html.EscapeString(out) + "</p>"
+		case html.TextToken:
+			text.Write(tokens.Text())
+		default:
+			text.WriteByte(' ')
+		}
+	}
 }
 
 // proseWords counts the words under n that an excerpt could show.
@@ -125,7 +140,7 @@ func truncateText(s string, budget int) (out string, used int, cut bool) {
 		}
 		if !inWord || unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) {
 			if used == budget {
-				return strings.TrimRightFunc(s[:i], unicode.IsSpace) + "\u2026", used, true
+				return strings.TrimRight(s[:i], "\u2026 \t\r\n\u00a0") + "\u2026", used, true
 			}
 			used++
 		}

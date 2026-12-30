@@ -30,3 +30,22 @@ func TestExcerptTidy(t *testing.T) {
 		t.Errorf("a summary without text hid the body: %q", got)
 	}
 }
+
+func TestExcerptOfDeepNesting(t *testing.T) {
+	const deep = 600
+	in := strings.Repeat("<blockquote>", deep) + "one &lt;b&gt; <b>two</b> three four" + strings.Repeat("</blockquote>", deep)
+	if got, want := truncateWords(in, 3), "<p>one &lt;b&gt; two\u2026</p>"; got != want {
+		t.Errorf("got %.200s\nwant %s", got, want)
+	}
+	if got := truncateWords(strings.Repeat("<blockquote>", deep), 3); got != "" {
+		t.Errorf("no text: %.200s", got)
+	}
+}
+
+func TestExcerptCutAfterEllipsis(t *testing.T) {
+	for _, in := range []string{"<p>the end\u2026 more</p>", "<p>the end \u2026more</p>", "<p>the end\u2026</p><p>more</p>"} {
+		if got := truncateWords(in, 2); strings.Count(got, "\u2026") != 1 {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+}
