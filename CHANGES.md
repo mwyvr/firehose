@@ -48,6 +48,8 @@
   other. Those with neither GUID nor link may show twice until the old copy expires.
 - Fixed: an excerpt of very deeply nested HTML can't swallow the rest of the page,
   and a cut right after an ellipsis adds no second one.
+- Fixed: a run started during another waits instead of failing with "database is
+  locked".
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

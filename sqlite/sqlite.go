@@ -57,7 +57,10 @@ func (db *DB) Open(ctx context.Context) error {
 	if strings.Contains(dsn, "?") {
 		sep = "&"
 	}
-	dsn += sep + "_pragma=busy_timeout(5000)" +
+	// Without immediate, a transaction that reads and then writes fails at once if
+	// another run is writing, whatever the timeout.
+	dsn += sep + "_txlock=immediate" +
+		"&_pragma=busy_timeout(5000)" +
 		"&_pragma=journal_mode(WAL)" +
 		"&_pragma=foreign_keys(on)" +
 		"&_pragma=synchronous(NORMAL)"
@@ -120,16 +123,22 @@ func (db *DB) migrate(ctx context.Context) error {
 		if err != nil {
 			return firehose.Errorf(firehose.EINTERNAL, "sqlite: begin migration %s: %v", name, err)
 		}
+		// Recording it first leaves it alone if another run has just applied it.
+		res, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO schema_migrations (name, applied) VALUES (?, ?)`,
+			name, time.Now().UTC(),
+		)
+		if err != nil {
+			_ = tx.Rollback()
+			return firehose.Errorf(firehose.EINTERNAL, "sqlite: record migration %s: %v", name, err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			_ = tx.Rollback()
+			continue
+		}
 		if _, err := tx.ExecContext(ctx, string(body)); err != nil {
 			_ = tx.Rollback()
 			return firehose.Errorf(firehose.EINTERNAL, "sqlite: apply migration %s: %v", name, err)
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO schema_migrations (name, applied) VALUES (?, ?)`,
-			name, time.Now().UTC(),
-		); err != nil {
-			_ = tx.Rollback()
-			return firehose.Errorf(firehose.EINTERNAL, "sqlite: record migration %s: %v", name, err)
 		}
 		if err := tx.Commit(); err != nil {
 			return firehose.Errorf(firehose.EINTERNAL, "sqlite: commit migration %s: %v", name, err)

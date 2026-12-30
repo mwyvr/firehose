@@ -431,3 +431,59 @@ func TestFeedErrorsHideCredentials(t *testing.T) {
 		})
 	}
 }
+
+// A run started by hand can overlap the timer's.
+func TestOverlappingRunsWait(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "cache.db")
+	errs := make(chan error)
+	for range 2 {
+		db := sqlite.NewDB(path, time.UTC)
+		if err := db.Open(ctx); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = db.Close() })
+		go func() {
+			var err error
+			for i := 0; i < 200 && err == nil; i++ {
+				err = sqlite.NewFeedService(db).SyncFeeds(ctx, []*firehose.Feed{{URL: "https://x.example/feed", Title: string(rune('a' + i%26))}})
+			}
+			errs <- err
+		}()
+	}
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestOverlappingRunsMigrateOnce(t *testing.T) {
+	ctx := context.Background()
+	for range 10 {
+		path := filepath.Join(t.TempDir(), "cache.db")
+		// The file exists and is in WAL mode, as before an upgrade.
+		old, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(`CREATE TABLE x (y)`); err != nil {
+			t.Fatal(err)
+		}
+		_ = old.Close()
+		errs := make(chan error)
+		for range 2 {
+			go func() {
+				db := sqlite.NewDB(path, time.UTC)
+				err := db.Open(ctx)
+				_ = db.Close()
+				errs <- err
+			}()
+		}
+		for range 2 {
+			if err := <-errs; err != nil {
+				t.Error(err)
+			}
+		}
+	}
+}
