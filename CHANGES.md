@@ -44,6 +44,8 @@
   line breaks and anything that looks like a tag, such as `<vector>`.
 - `check` rejects page names that differ only in case from each other or from a
   file firehose writes, as `STYLE.CSS` does. A Mac treats them as one file.
+- Fixed: stories without a GUID that share a link or a title no longer hide each
+  other. Those with neither GUID nor link may show twice until the old copy expires.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

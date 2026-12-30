@@ -32,7 +32,8 @@ import (
 // 10: quotes after dashes, decades.
 // 11: repeated entries, "data:" images, blocks in figures, links in code.
 // 12: plain text in JSON and Atom feeds.
-const pipelineVersion = 12
+// 13: entries without a GUID.
+const pipelineVersion = 13
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means
@@ -94,10 +95,8 @@ func (f *Fetcher) unlistedItems(ctx context.Context, res result) ([]*firehose.It
 
 func listedIdentities(parsed *gofeed.Feed) map[string]bool {
 	listed := make(map[string]bool, len(parsed.Items))
-	for _, entry := range parsed.Items {
-		if entry != nil {
-			listed[hostless(entryGUID(entry))] = true
-		}
+	for _, id := range entryIDs(parsed) {
+		listed[hostless(id)] = true
 	}
 	return listed
 }

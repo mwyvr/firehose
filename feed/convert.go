@@ -25,11 +25,12 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 	byGUID := make(map[string]int, len(parsed.Items))
 	budget := highlightBudget
 	skipped := map[skip]int{}
-	for _, entry := range parsed.Items {
+	ids := entryIDs(parsed)
+	for i, entry := range parsed.Items {
 		if entry == nil {
 			continue
 		}
-		item, why := f.itemFromEntry(fd, base, entry, now, cutoff, strip, loc, &budget)
+		item, why := f.itemFromEntry(fd, base, entry, ids[i], now, cutoff, strip, loc, &budget)
 		if item == nil {
 			skipped[why]++
 			continue
@@ -89,12 +90,11 @@ func nothingKept(total int, skipped map[skip]int) string {
 
 // itemFromEntry converts one entry, or returns nil and why it is skipped.
 // Filters come last, so they match the text a reader would see.
-func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location, budget *time.Duration) (*firehose.Item, skip) {
+func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed.Item, guid string, now, cutoff time.Time, strip []cascadia.SelectorGroup, loc *time.Location, budget *time.Duration) (*firehose.Item, skip) {
 	published, undated := publishedTime(entry, now, loc)
 	if published.Before(cutoff) {
 		return nil, skipOld // it would be purged right away
 	}
-	guid := entryGUID(entry)
 	if guid == "" {
 		return nil, skipUnusable // nothing to know it by
 	}
@@ -252,15 +252,37 @@ func usableDate(entry *gofeed.Item, now time.Time, loc *time.Location) (time.Tim
 	return t, tier
 }
 
-// entryGUID is what identifies an entry: its GUID, else its link, else its title.
-func entryGUID(entry *gofeed.Item) string {
-	if entry.GUID != "" {
-		return entry.GUID
+// entryIDs returns what identifies each of a document's entries: its GUID, else its
+// link, else its title and date. A link that isn't the entry's own, being the
+// site's or another entry's too, needs the title as well.
+func entryIDs(parsed *gofeed.Feed) []string {
+	titles := map[string]string{} // link -> title of the first entry with it
+	shared := map[string]bool{parsed.Link: true}
+	for _, entry := range parsed.Items {
+		if entry == nil || entry.GUID != "" {
+			continue
+		}
+		if title, ok := titles[entry.Link]; !ok {
+			titles[entry.Link] = entry.Title
+		} else if title != entry.Title {
+			shared[entry.Link] = true
+		}
 	}
-	if entry.Link != "" {
-		return entry.Link
+	ids := make([]string, len(parsed.Items))
+	for i, entry := range parsed.Items {
+		switch {
+		case entry == nil:
+		case entry.GUID != "":
+			ids[i] = entry.GUID
+		case entry.Link == "" && entry.Title != "":
+			ids[i] = strings.TrimSpace(entry.Title + " " + rawDate(entry))
+		case shared[entry.Link] && entry.Title != "":
+			ids[i] = entry.Link + "#" + url.PathEscape(entry.Title)
+		default:
+			ids[i] = entry.Link
+		}
 	}
-	return entry.Title
+	return ids
 }
 
 // leadImage is the story's image: the first in the body, else an attached one, else
