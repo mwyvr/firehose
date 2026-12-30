@@ -138,3 +138,18 @@ func TestDedupeKeepsEpisodesOnOnePage(t *testing.T) {
 		t.Errorf("also via: %v, %v", also[one], also[two])
 	}
 }
+
+func TestDedupeLinksWithoutHost(t *testing.T) {
+	meta, order := dtMeta()
+	for _, link := range []string{"/same", "same.html", "mailto:me@x.example"} {
+		items := []*firehose.Item{
+			dtItem(1, link, false, 0),
+			dtItem(2, link, false, time.Hour),
+			dtItem(2, link, false, 2*time.Hour), // a repost
+		}
+		kept, also := dedupeItems(items, meta, order)
+		if len(kept) != 2 || kept[0].FeedID == kept[1].FeedID || len(also) != 0 {
+			t.Errorf("%s: want one story from each feed, got %d, also via %v", link, len(kept), also)
+		}
+	}
+}

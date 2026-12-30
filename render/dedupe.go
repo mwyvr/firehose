@@ -3,6 +3,7 @@ package render
 import (
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/mwyvr/firehose"
@@ -52,6 +53,16 @@ func canonicalItemURL(raw string) string {
 	return u.String()
 }
 
+// pageOf names the page a story links to. A link without a host, as local files may
+// have, means something only within its feed.
+func pageOf(it *firehose.Item) string {
+	page := canonicalItemURL(it.URL)
+	if u, err := url.Parse(it.URL); err != nil || u.Host == "" {
+		return strconv.FormatInt(it.FeedID, 10) + " " + page
+	}
+	return page
+}
+
 // fragment returns the part of a URL after "#".
 func fragment(raw string) string {
 	_, frag, _ := strings.Cut(raw, "#")
@@ -80,7 +91,7 @@ func sharedPages(items []*firehose.Item) map[string]bool {
 		if it.URL == "" {
 			continue
 		}
-		p := page{it.FeedID, canonicalItemURL(it.URL)}
+		p := page{it.FeedID, pageOf(it)}
 		entry := entryOnPage(it)
 		if seen, ok := first[p]; !ok {
 			first[p] = entry
@@ -102,7 +113,7 @@ func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[
 		if it.URL == "" {
 			continue
 		}
-		key := canonicalItemURL(it.URL)
+		key := pageOf(it)
 		if shared[key] {
 			key += "\n" + entryOnPage(it)
 		}

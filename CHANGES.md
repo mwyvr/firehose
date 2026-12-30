@@ -38,6 +38,8 @@
 - Fixed: excerpts drop empty tables and paragraphs, and keep the words around an
   image apart. Chinese and Japanese are shortened, counting each character.
 - Fixed: `firehose test` reports a date too far ahead as unusable, as a fetch does.
+- Fixed: stories from different local files with the same relative link no longer
+  merge.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:
