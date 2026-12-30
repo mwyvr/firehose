@@ -99,6 +99,8 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 func newParser() *gofeed.Parser {
 	p := gofeed.NewParser()
 	p.RSSTranslator = &rssTranslator{gofeed.DefaultRSSTranslator{DisableContentImageScan: true}}
+	p.AtomTranslator = &atomTranslator{}
+	p.JSONTranslator = &jsonTranslator{}
 	return p
 }
 

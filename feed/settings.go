@@ -31,7 +31,8 @@ import (
 // 9: logins in addresses.
 // 10: quotes after dashes, decades.
 // 11: repeated entries, "data:" images, blocks in figures, links in code.
-const pipelineVersion = 11
+// 12: plain text in JSON and Atom feeds.
+const pipelineVersion = 12
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

@@ -40,6 +40,8 @@
 - Fixed: `firehose test` reports a date too far ahead as unusable, as a fetch does.
 - Fixed: stories from different local files with the same relative link no longer
   merge.
+- Fixed: plain text in JSON feeds, and in Atom content marked as text, keeps its
+  line breaks and anything that looks like a tag, such as `<vector>`.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:
