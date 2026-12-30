@@ -257,3 +257,17 @@ func TestCategoryCheckAgreesWithPages(t *testing.T) {
 		}
 	}
 }
+
+func TestFilesThatDifferInCase(t *testing.T) {
+	for _, files := range [][]string{{"STYLE.CSS"}, {"Firehose.html"}, {"News.html", "news.html"}, {"Cache.DB"}} {
+		c := DefaultConfig()
+		c.Settings.OutputDir, c.Settings.CacheDB = "/out", "/out/cache.db"
+		c.Outputs = nil
+		for _, f := range files {
+			c.Outputs = append(c.Outputs, OutputConf{Name: "n" + f, File: f})
+		}
+		if c.Validate() == nil {
+			t.Errorf("%v accepted", files)
+		}
+	}
+}

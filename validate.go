@@ -64,8 +64,8 @@ func (c *Config) Validate() error {
 	}
 
 	// Check each page, and note which categories the pages show.
-	seenFile := map[string]string{} // file -> output name
-	cacheFile := s.cacheInOutputDir()
+	seenFile := map[string]string{} // sameFile -> output name
+	cacheFile := sameFile(s.cacheInOutputDir())
 	if reservedFiles[cacheFile] {
 		return Errorf(EINVALID, "settings.cache_db %q is a file firehose writes to output_dir", s.CacheDB)
 	}
@@ -91,6 +91,7 @@ func (c *Config) Validate() error {
 		if !filepath.IsLocal(target) || target == "." {
 			return Errorf(EINVALID, "output %q: file %q must be inside output_dir", o.Name, o.File)
 		}
+		target = sameFile(target)
 		if prev, dup := seenFile[target]; dup {
 			return Errorf(EINVALID, "outputs %q and %q both write file %q", prev, o.Name, o.File)
 		}
@@ -139,7 +140,7 @@ func (c *Config) Validate() error {
 		if s.BaseURL == "" {
 			return Errorf(EINVALID, "output %q: atom needs settings.base_url, the address output_dir is served at", o.Name)
 		}
-		target := atomFile(o.File)
+		target := sameFile(atomFile(o.File))
 		if prev, dup := seenFile[target]; dup {
 			return Errorf(EINVALID, "output %q: its Atom feed %q would overwrite a file of output %q", o.Name, target, prev)
 		}
@@ -238,6 +239,10 @@ func (c *Config) Validate() error {
 
 	return nil
 }
+
+// sameFile is path in one case: a Mac or Windows disk treats STYLE.CSS and
+// style.css as one file.
+func sameFile(path string) string { return strings.ToLower(path) }
 
 // cacheInOutputDir is cache_db relative to output_dir, or "" if that can't be told.
 func (s Settings) cacheInOutputDir() string {

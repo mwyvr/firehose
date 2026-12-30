@@ -42,6 +42,8 @@
   merge.
 - Fixed: plain text in JSON feeds, and in Atom content marked as text, keeps its
   line breaks and anything that looks like a tag, such as `<vector>`.
+- `check` rejects page names that differ only in case from each other or from a
+  file firehose writes, as `STYLE.CSS` does. A Mac treats them as one file.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:
