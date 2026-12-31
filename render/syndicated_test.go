@@ -1,0 +1,105 @@
+package render
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mwyvr/firehose"
+)
+
+func TestSameStory(t *testing.T) {
+	at := time.Date(2026, 12, 31, 19, 45, 15, 0, time.UTC)
+	midnight := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	const text = "Police have warned of a sharp spike in thefts of catalytic converters."
+	for _, x := range []struct {
+		name, title  string
+		feedA, feedB int64
+		timeA, timeB time.Time
+		textA, textB string
+		want         bool
+	}{
+		{"same second", "Thefts surge", 1, 2, at, at, "One text.", "Another.", true},
+		{"same second, one feed's sections", "Thefts surge", 1, 1, at, at, "", "", true},
+		{"dateline added, hours later", "Thefts surge", 1, 2, at, at.Add(5 * time.Hour), text, "PRINCE GEORGE, B.C. — " + text, true},
+		{"cut shorter", "Thefts surge", 1, 2, at, at.Add(time.Hour), text, "Police have warned of a sharp…", true},
+		{"a week later", "Thefts surge", 1, 2, at, at.Add(7 * 24 * time.Hour), text, text, false},
+		{"other text", "2026 Year in Review", 1, 2, midnight, midnight, "As 2026 comes to a close, we look back.", "Our first child, a new job, and no more braces.", false},
+		{"only dates, no text", "Council Highlights", 1, 2, midnight, midnight, "Continue reading", "Continue reading", false},
+		{"text is the title", "Notice of Public Hearing", 1, 2, midnight, midnight, "Notice of public hearing", "Notice of public hearing", false},
+		{"title, then other text", "Notice of Public Hearing", 1, 2, midnight, midnight, "Notice of public hearing on zoning in Taylor", "Notice of public hearing for the Fernie budget", false},
+		{"one feed's updates", "Public Notice", 1, 1, at, at.Add(time.Hour), text, text, false},
+		{"one feed's quakes", "M 5.0 - South Sandwich Islands region", 1, 1, at, at.Add(48 * time.Hour), "", "", false},
+	} {
+		a := &firehose.Item{FeedID: x.feedA, Title: x.title, Published: x.timeA, BodyHTML: "<p>" + x.textA + "</p>"}
+		b := &firehose.Item{FeedID: x.feedB, Title: x.title, Published: x.timeB, SummaryHTML: "<p>" + x.textB + "</p>"}
+		if sameStory(a, b) != x.want || sameStory(b, a) != x.want {
+			t.Errorf("%s: want %t", x.name, x.want)
+		}
+	}
+}
+
+func TestDedupeSyndicated(t *testing.T) {
+	meta := map[int64]feedMeta{1: {title: "Home"}, 2: {title: "Away"}, 3: {title: "Third"}}
+	order := map[int64]int{1: 0, 2: 1, 3: 2}
+	at := time.Date(2026, 12, 31, 19, 45, 15, 0, time.UTC)
+	const text = "<p>Police have warned of a sharp spike in thefts.</p>"
+	item := func(feedID int64, link, title string, after time.Duration, full bool) *firehose.Item {
+		return &firehose.Item{FeedID: feedID, URL: link, Title: title, Published: at.Add(after), BodyHTML: text, FullContent: full}
+	}
+	// The home paper is last, and without the full text. Away's own link is in Third too.
+	home := item(1, "https://home.example/1", "Thefts surge, police say", 3*time.Hour, false)
+	away := item(2, "https://away.example/1", "Thefts Surge, Police Say", 0, true)
+	third := item(3, "https://away.example/1?utm_source=x", "From Away", time.Hour, false)
+	other := item(3, "https://third.example/2", "Another story", 0, true)
+	kept, also := dedupeItems([]*firehose.Item{home, third, away, other}, meta, order)
+	if len(kept) != 2 || kept[0] != home || kept[1] != other {
+		t.Fatalf("kept %v", kept)
+	}
+	if got := strings.Join(also[home], ","); got != "Away,Third" {
+		t.Errorf("also via %q", got)
+	}
+}
+
+func TestShortList(t *testing.T) {
+	for _, x := range [][3]string{
+		{"", "", ""}, {"A", "A", ""}, {"A,B", "A, B", ""}, {"A,B,C", "A and 2 more", "A, B, C"},
+	} {
+		var names []string
+		if x[0] != "" {
+			names = strings.Split(x[0], ",")
+		}
+		if short, all := shortList(names); short != x[1] || all != x[2] {
+			t.Errorf("%s: %q, %q", x[0], short, all)
+		}
+	}
+}
+
+func TestDayHeadings(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Location = time.FixedZone("", -7*3600)
+	var items []*firehose.Item
+	for i, at := range []string{"2026-07-06T06:30:00Z", "2026-07-05T20:00:00Z", "2026-07-05T06:59:00Z"} {
+		it := fixedItem("Story "+string(rune('A'+i)), true)
+		it.GUID, it.URL = at, "https://a.example/"+at
+		it.Published, _ = time.Parse(time.RFC3339, at)
+		items = append(items, it)
+	}
+	if err := newRenderer(t, cfg, items).RenderAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	page := readFile(t, filepath.Join(cfg.Settings.OutputDir, "index.html"))
+	last := -1
+	for _, want := range []string{`class="day">Sunday, July 5<`, "Story A", "Story B", `class="day">Saturday, July 4<`, "Story C"} {
+		at := strings.Index(page, want)
+		if at <= last {
+			t.Errorf("%s is missing or out of order", want)
+		}
+		last = at
+	}
+	if n := strings.Count(page, `class="day"`); n != 2 {
+		t.Errorf("%d days", n)
+	}
+}

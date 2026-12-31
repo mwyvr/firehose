@@ -11,7 +11,8 @@ import (
 
 // Merging duplicates: a story that several feeds carry shows once per page.
 // Stories are the same if their links are, ignoring click tracking. Where one feed
-// links several entries to a page, the entry must match too. Stories without a
+// links several entries to a page, the entry must match too. Copies of a syndicated
+// story, which each have their own link, are found by sameStory. Stories without a
 // link are never merged.
 
 // trackerParams are query parameters that track the click. utm_* counts too.
@@ -102,10 +103,11 @@ func sharedPages(items []*firehose.Item) map[string]bool {
 	return shared
 }
 
-// dedupeItems merges duplicates in items, which are newest first. Of each story it
-// keeps the copy with the full text, else the earliest, else the one whose feed
-// comes first in the config. It also returns the titles of the other feeds that
-// carried each story. It reuses the items slice.
+// dedupeItems merges duplicates in items, which are newest first. Of the entries for
+// one link it keeps the one with the full text, else the earliest, else the one whose
+// feed comes first in the config. Of a syndicated story's copies it keeps the one whose
+// feed comes first. It also returns the titles of the other feeds that carried each
+// story. It reuses the items slice.
 func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[int64]int) ([]*firehose.Item, map[*firehose.Item][]string) {
 	shared := sharedPages(items)
 	groups := map[string][]*firehose.Item{}
@@ -120,13 +122,8 @@ func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[
 		groups[key] = append(groups[key], it)
 	}
 
-	winner := map[*firehose.Item]bool{}
-	alsoVia := map[*firehose.Item][]string{}
+	copies := map[*firehose.Item][]*firehose.Item{} // by the item to keep
 	for _, group := range groups {
-		if len(group) == 1 {
-			winner[group[0]] = true
-			continue
-		}
 		sort.SliceStable(group, func(i, j int) bool {
 			a, b := group[i], group[j]
 			if a.FullContent != b.FullContent {
@@ -137,27 +134,27 @@ func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[
 			}
 			return feedOrder[a.FeedID] < feedOrder[b.FeedID]
 		})
-		w := group[0]
-		winner[w] = true
+		copies[group[0]] = group[1:]
+	}
+	mergeSyndicated(items, copies, feedOrder)
 
-		seen := map[string]bool{meta[w.FeedID].title: true}
-		others := group[1:]
+	alsoVia := map[*firehose.Item][]string{}
+	kept := items[:0]
+	for _, it := range items {
+		others, keep := copies[it]
+		if it.URL != "" && !keep {
+			continue
+		}
+		kept = append(kept, it)
 		sort.SliceStable(others, func(i, j int) bool {
 			return feedOrder[others[i].FeedID] < feedOrder[others[j].FeedID]
 		})
+		seen := map[string]bool{"": true, meta[it.FeedID].title: true}
 		for _, o := range others {
-			t := meta[o.FeedID].title
-			if t != "" && !seen[t] {
+			if t := meta[o.FeedID].title; !seen[t] {
 				seen[t] = true
-				alsoVia[w] = append(alsoVia[w], t)
+				alsoVia[it] = append(alsoVia[it], t)
 			}
-		}
-	}
-
-	kept := items[:0]
-	for _, it := range items {
-		if it.URL == "" || winner[it] {
-			kept = append(kept, it)
 		}
 	}
 	return kept, alsoVia

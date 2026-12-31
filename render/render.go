@@ -24,6 +24,9 @@ var embedded embed.FS
 // timeDisplay shows the full time. "3h ago" would change the page at every run.
 const timeDisplay = "Jan 2, 2006 15:04"
 
+// dayDisplay heads each day on a page.
+const dayDisplay = "Monday, January 2"
+
 // Renderer writes the site for one run.
 type Renderer struct {
 	cfg   *firehose.Config

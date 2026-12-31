@@ -84,6 +84,7 @@ func sanitize(raw, baseURL string, strip []cascadia.SelectorGroup) (clean string
 
 	root := underRoot(nodes)
 	stripNodes(root, strip)
+	dropCredits(root)
 	dropEmptyImages(root)
 	keepBlocks(root)
 
@@ -307,6 +308,29 @@ func stripNodes(n *html.Node, strip []cascadia.SelectorGroup) {
 			continue
 		}
 		stripNodes(c, strip)
+	}
+}
+
+// dropCredits removes the line that WordPress adds to each story: "The post Title
+// appeared first on Site."
+func dropCredits(root *html.Node) {
+	var credits []*html.Node
+	for n := range root.Descendants() {
+		if n.DataAtom != atom.P {
+			continue
+		}
+		var text strings.Builder
+		for d := range n.Descendants() {
+			if d.Type == html.TextNode {
+				text.WriteString(d.Data)
+			}
+		}
+		if s := strings.TrimSpace(text.String()); strings.HasPrefix(s, "The post ") && strings.Contains(s, " appeared first on ") {
+			credits = append(credits, n)
+		}
+	}
+	for _, n := range credits {
+		n.Parent.RemoveChild(n)
 	}
 }
 

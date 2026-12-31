@@ -1,4 +1,4 @@
-/* Type and spacing scale with the window, so there are no breakpoints. */
+/* Type and spacing scale with the window. The one breakpoint puts sources in the margin. */
 {{if .CSSURL}}@import url("{{.CSSURL}}");
 {{end}}{{if .ContentSrc}}@font-face {
   font-family: "{{.ContentFamily}}";
@@ -11,7 +11,8 @@
   font-display: swap;
 }
 {{end}}:root {
-  --measure: 68ch;
+  --page: 46rem;
+  --measure: 33em; /* some 70 characters */
   --font-body: "{{.ContentFamily}}", Georgia, serif;
   --font-chrome: "{{.ChromeFamily}}", system-ui, sans-serif;
   --step-0: clamp(1.05rem, 0.9rem + 0.6vw, 1.25rem);
@@ -56,7 +57,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: var(--step-0)/var(--line) var(--font-body);
-  max-width: var(--measure);
+  max-width: var(--page);
   margin-inline: auto;
   padding: clamp(1rem, 4vw, 3rem) 1.25rem;
 }
@@ -65,36 +66,63 @@ a { color: var(--link); }
 
 .chrome, .feeditem__meta, .nav { font-family: var(--font-chrome); }
 
-.nav { font-size: var(--step--1); display: flex; flex-wrap: wrap; gap: 0.75em; }
-.nav a { text-decoration: none; color: var(--muted); }
-.nav a:hover { color: var(--accent); }
+.nav {
+  font-size: var(--step--1); display: flex; flex-wrap: wrap; gap: 0.35em 1.15em;
+  padding-bottom: 0.9em; border-bottom: 1px solid var(--rule);
+}
+.nav a { text-decoration: none; color: var(--ink); padding: 0.15em 0; border-bottom: 2px solid transparent; }
+.nav a:hover, .nav a.nav__current { color: var(--accent); border-color: var(--accent); }
+.nav a.nav__current { font-weight: 600; }
 .nav button.themetoggle {
   margin-left: auto; background: none; border: none; padding: 0;
-  cursor: pointer; color: var(--muted); font: inherit; font-size: 1.05em;
+  cursor: pointer; color: var(--ink); font: inherit; font-size: 1.35em; line-height: 1;
 }
 .nav button.themetoggle:hover { color: var(--accent); }
-.nav a.nav__current { color: var(--ink); font-weight: 600; }
 
 /* The fonts load in 400 and 600. The usual bold, 700, would be faked. */
 .page__title, .feeditem__title, strong, b, th { font-weight: 600; }
 
-.page__title { font-size: 1.4em; margin: 0.5em 0 0.9em; }
+.page__title { font-family: var(--font-body); font-size: 2.1em; line-height: 1.1; letter-spacing: -0.01em; margin: 1.1em 0 0.6em; }
 
-.feeditem { padding: 0.85em 0; border-top: 1px solid var(--rule); }
+.day {
+  font: 600 var(--step-0)/1.3 var(--font-chrome);
+  margin: 2.2em 0 0; padding-bottom: 0.5em; border-bottom: 2px solid var(--ink);
+}
+main > .day:first-child { margin-top: 0; }
 
-.feeditem__title { font-size: 1.15em; margin: 0 0 0.15em; line-height: 1.3; }
+/* Space tells stories apart, and the rule only helps. */
+.feeditem { padding: 1.5em 0 0.35em; }
+.feeditem + .feeditem { border-top: 1px solid var(--rule); margin-top: 1.1em; }
+
+.feeditem__title { font-size: 1.3em; margin: 0 0 0.3em; line-height: 1.22; text-wrap: balance; }
 .feeditem__title a { color: var(--accent); text-decoration: none; }
 .feeditem__title a:visited { color: var(--accent-visited); }
 .feeditem__title a:hover { text-decoration: underline; }
 
-.feeditem__meta { font-size: var(--step--1); color: var(--muted); margin: 0 0 0.45em; }
+.feeditem__meta { font-size: var(--step--1); color: var(--muted); margin: 0 0 0.45em; line-height: 1.45; }
+.feeditem__meta > span + span::before { content: " · "; }
+.feeditem__source { color: var(--ink); font-weight: 600; }
+.feeditem__meta time, .feeditem__readtime, .feeditem__tools { white-space: nowrap; }
+.feeditem__tools { word-spacing: 0.15em; }
+
+/* With room, the source and time move to the margin and the titles line up. */
+@media (min-width: 60rem) {
+  :root { --page: 62rem; }
+  .feeditem { display: grid; grid-template: auto auto 1fr / 11rem 1fr; column-gap: 2.25rem; }
+  .feeditem > * { grid-column: 2; min-width: 0; }
+  .feeditem > .feeditem__meta { grid-area: 1 / 1 / span 3; margin: 0.3em 0 0; }
+  .feeditem__meta > span { display: block; }
+  .feeditem__meta > span + span::before { content: none; }
+  .feeditem__meta > .feeditem__tools { margin-top: 0.35em; }
+}
 
 /* A rule within a story is short and dotted, unlike the ones between stories. */
 .feeditem__body hr { border: none; border-top: 1px dotted var(--rule); width: 25%; margin: 1.1em auto; }
 .feeditem__meta a { color: var(--muted); }
-.feeditem__section { text-transform: uppercase; letter-spacing: 0.05em; }
 
-.feeditem__body { overflow-wrap: anywhere; }
+.feeditem__body, .feeditem__more { max-width: var(--measure); overflow-wrap: anywhere; line-height: 1.5; }
+.feeditem__body > :first-child { margin-top: 0; }
+.feeditem__body > :last-child { margin-bottom: 0; }
 .feeditem__body img, .feeditem__full img {
   max-width: 100%; max-height: 24rem; height: auto; display: block; margin: 0.75em 0;
 }

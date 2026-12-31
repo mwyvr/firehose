@@ -3,6 +3,7 @@ package render
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"html/template"
 	"net/url"
 	"path/filepath"
@@ -32,7 +33,9 @@ type itemView struct {
 	Datetime string
 	Display  string
 	Source   string
+	Day      string // set on the first story of each day
 	AlsoVia  string // other feeds that carried the story
+	AlsoAll  string // all of them, if AlsoVia is cut short
 	Author   string
 	ReadMins int
 	NoteURL  template.URL // template.URL, so the operator can use any scheme
@@ -90,11 +93,12 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 		pv.Nav[i].File = pv.Root + strings.TrimPrefix(pv.Nav[i].File, "/")
 	}
 
-	isAll := out.IsAll()
+	isAll, day := out.IsAll(), ""
 	for _, it := range items {
 		v := r.itemView(it, out, meta[it.FeedID], isAll)
-		if via := alsoVia[it]; len(via) > 0 {
-			v.AlsoVia = strings.Join(via, ", ")
+		v.AlsoVia, v.AlsoAll = shortList(alsoVia[it])
+		if d := it.Published.In(r.cfg.Location).Format(dayDisplay); d != day {
+			day, v.Day = d, d
 		}
 		pv.Items = append(pv.Items, v)
 	}
@@ -104,6 +108,15 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 		return firehose.Errorf(firehose.EINTERNAL, "render: %s: %v", out.File, err)
 	}
 	return atomicWrite(filepath.Join(r.cfg.Settings.OutputDir, out.File), buf.Bytes())
+}
+
+// shortList joins names, up to two. Of more, it names one, and returns all of them too.
+func shortList(names []string) (short, all string) {
+	all = strings.Join(names, ", ")
+	if len(names) <= 2 {
+		return all, ""
+	}
+	return fmt.Sprintf("%s and %d more", names[0], len(names)-1), all
 }
 
 // itemView prepares an item for the page.

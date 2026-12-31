@@ -74,3 +74,16 @@ func TestStrayPercentInAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestWordPressCreditDropped(t *testing.T) {
+	for in, want := range map[string]string{
+		`<p>Story.</p><p>The post <a href="https://x.example/1">Title</a> appeared first on <a href="https://x.example">X</a>.</p>`: `<p>Story.</p>`,
+		`<p>The post Title appeared first on X.</p>`:                 ``,
+		`<p>The post office appeared first in 1886.</p>`:             `<p>The post office appeared first in 1886.</p>`,
+		`<p>It says "The post Title appeared first on X" there.</p>`: `<p>It says &#34;The post Title appeared first on X&#34; there.</p>`,
+	} {
+		if got, _ := sanitize(in, "https://x.example/", nil); got != want {
+			t.Errorf("%s: got %s", in, got)
+		}
+	}
+}

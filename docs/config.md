@@ -84,7 +84,7 @@ Only `output_dir` and `cache_db` are required.
 | `atom`                 | `"none"`        | What the pages' Atom feeds carry: `title`, `excerpt`, or `full`. `none` writes none. |
 | `atom_items`           | `200`           | Most stories in each Atom feed. 0 is no limit. |
 | `base_url`             |                 | The address `output_dir` is served at. Needed for `atom`. |
-| `dedupe`               | `true`          | Shows a story that several feeds carry once. |
+| `dedupe`               | `true`          | Shows a story that several feeds carry once, crediting the others. Of a syndicated story, such as a news agency's, the feed listed first in the config is kept. |
 | `reading_time`         | `true`          | Shows "~3 min". |
 | `links_new_tab`        | `false`         | Opens stories in a new tab. |
 | `note_template`        |                 | Adds a "note" link to each story: an address with `{title}` and `{url}` in it. |

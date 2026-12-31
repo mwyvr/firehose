@@ -341,7 +341,10 @@ func leadImage(entry *gofeed.Item, clean, summary, base string) string {
 
 func entryAuthor(entry *gofeed.Item) string {
 	if len(entry.Authors) > 0 && entry.Authors[0] != nil {
-		return strings.TrimSpace(entry.Authors[0].Name)
+		// Some sites fill in "none".
+		if name := strings.TrimSpace(entry.Authors[0].Name); !strings.EqualFold(name, "none") {
+			return name
+		}
 	}
 	return ""
 }
