@@ -5,7 +5,8 @@
 
 An option set on a feed wins over the same one on an output (a page), which wins
 over `[settings]`. The most specific one wins even when it is the larger, so
-`atom_items = 50` on a page beats `atom_items = 10` in `[settings]`.
+`atom_items = 50` on a page beats `atom_items = 10` in `[settings]`. The exception
+is a page's `display_window`, which also limits feeds that have a longer one.
 
 Two limits are easily mixed up:
 
@@ -65,6 +66,54 @@ body           = "full"
 atom           = "none"              # on the page, but not in the Atom feeds
 ```
 
+## `[settings]`
+
+Only `output_dir` and `cache_db` are required.
+
+| Option                 | Default         | What it does |
+| ---------------------- | --------------- | ------------ |
+| `output_dir`           |                 | Where the pages are written. |
+| `cache_db`             |                 | The cache file. Safe to delete. Keep it outside `output_dir`, or it is published. |
+| `display_window`       | `"336h"`        | How far back stories show: 14 days. |
+| `cache_retention`      | `"720h"`        | How long stories are stored: 30 days. At least `display_window`. |
+| `timezone`             | the system's    | An IANA name, for the dates shown and dates that come without a zone. |
+| `body`                 | `"full"`        | `title`, `excerpt`, `full`, or `excerpt+expand`. |
+| `excerpt_words`        | `60`            | Length of an excerpt. |
+| `excerpt_image`        | `"none"`        | `lead` shows the first image with an excerpt. |
+| `max_items`            | `0`             | Most stories one feed may have on a page. 0 is no limit. |
+| `atom`                 | `"none"`        | What the pages' Atom feeds carry: `title`, `excerpt`, or `full`. `none` writes none. |
+| `atom_items`           | `200`           | Most stories in each Atom feed. 0 is no limit. |
+| `base_url`             |                 | The address `output_dir` is served at. Needed for `atom`. |
+| `dedupe`               | `true`          | Shows a story that several feeds carry once. |
+| `reading_time`         | `true`          | Shows "~3 min". |
+| `links_new_tab`        | `false`         | Opens stories in a new tab. |
+| `note_template`        |                 | Adds a "note" link to each story: an address with `{title}` and `{url}` in it. |
+| `theme`                | `"auto"`        | `auto`, `light`, or `dark`. Readers can switch. |
+| `typography`           | `true`          | Tidies quotes, dashes, and ellipses, except in code. |
+| `highlight`            | `true`          | Colours code whose language is given. |
+| `highlight_theme`      | `"github"`      | Its [chroma style](https://xyproto.github.io/splash/docs/), light. |
+| `highlight_theme_dark` | `"github-dark"` | The same, dark. |
+
+## `[fetch]`
+
+| Option            | Default            | What it does |
+| ----------------- | ------------------ | ------------ |
+| `concurrency`     | `8`                | How many feeds are fetched at once. |
+| `per_host_serial` | `true`             | Fetches feeds from the same host one at a time. |
+| `timeout`         | `"20s"`            | How long one fetch may take. |
+| `user_agent`      | `"firehose/1.0 (+https://github.com/mwyvr/firehose)"` | How firehose identifies itself. |
+| `accept_language` | `"en"`             | The language it asks for. |
+
+## `[fonts]`
+
+| Option           | Default           | What it does |
+| ---------------- | ----------------- | ------------ |
+| `content_family` | `"Crimson Pro"`   | The font of stories. |
+| `chrome_family`  | `"IBM Plex Sans"` | The font of everything else. |
+| `css_url`        | Google Fonts      | The stylesheet that loads both. `""` loads none. Change it with the families. |
+| `content_src`    |                   | A font file to host yourself, such as `"/fonts/CrimsonPro.woff2"`. Turns off the default `css_url`. |
+| `chrome_src`     |                   | The same, for `chrome_family`. |
+
 ## `[[feed]]`
 
 Only `url` is required.
@@ -109,3 +158,4 @@ Each output is a page. `name` and `file` are required.
 | `reading_time`  | `false`           | Shows or hides "~3 min". |
 | `atom`          | `"full"`          | What this page's Atom feed carries. `none` writes no feed. |
 | `atom_items`    | `25`              | Most stories in its Atom feed. 0 is no limit. |
+| `display_window` | `"72h"`          | How far back it goes, and its Atom feed. A feed's own applies only if shorter. At most `cache_retention`. |

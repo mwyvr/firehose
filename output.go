@@ -55,6 +55,9 @@ type Output struct {
 	// AtomItems is the most stories the Atom feed carries; 0 is no limit.
 	AtomItems int
 
+	// DisplayWindow is how far back the page goes; 0 leaves it to the feeds.
+	DisplayWindow time.Duration
+
 	// InNav puts the page in the menu. The health page is left out, which hides it
 	// from nobody who knows its name.
 	InNav bool

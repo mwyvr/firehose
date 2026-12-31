@@ -75,7 +75,7 @@ firehose -config config.toml check
 firehose -config config.toml    # generate
 ```
 
-[docs/config.md](docs/config.md) describes every feed and output option, with an
+[docs/config.md](docs/config.md) describes every option, with an
 example.
 
 **Usage**:

@@ -60,7 +60,7 @@ func (r *Renderer) renderRiver(ctx context.Context, out *firehose.Output, nav []
 	if err != nil {
 		return err
 	}
-	items = r.inWindow(now, items, meta)
+	items = r.inWindow(now, out, items, meta)
 	if err := r.writeAtom(out, items, meta); err != nil {
 		return err
 	}
@@ -184,11 +184,11 @@ func anchorID(feedURL string, it *firehose.Item) string {
 	return hex.EncodeToString(sum[:6])
 }
 
-// inWindow drops the items that are too old for their own feed's window.
-func (r *Renderer) inWindow(now time.Time, items []*firehose.Item, meta map[int64]feedMeta) []*firehose.Item {
+// inWindow drops the items that are too old for their feed's window on this page.
+func (r *Renderer) inWindow(now time.Time, out *firehose.Output, items []*firehose.Item, meta map[int64]feedMeta) []*firehose.Item {
 	kept := items[:0]
 	for _, it := range items {
-		if !it.Published.Before(now.Add(-r.cfg.WindowFor(meta[it.FeedID].conf))) {
+		if !it.Published.Before(now.Add(-r.cfg.WindowOn(out, meta[it.FeedID].conf))) {
 			kept = append(kept, it)
 		}
 	}

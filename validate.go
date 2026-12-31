@@ -115,6 +115,12 @@ func (c *Config) Validate() error {
 		if orDefault(o.AtomItems, 0) < 0 {
 			return Errorf(EINVALID, "output %q: atom_items must not be negative (0 means no limit)", o.Name)
 		}
+		if o.DisplayWindow < 0 {
+			return Errorf(EINVALID, "output %q: display_window must not be negative, got %s", o.Name, o.DisplayWindow.D())
+		}
+		if o.DisplayWindow.D() > s.CacheRetention.D() {
+			return Errorf(EINVALID, "output %q: display_window %s exceeds cache_retention %s", o.Name, o.DisplayWindow.D(), s.CacheRetention.D())
+		}
 
 		if len(o.Categories) == 0 {
 			haveAll = true

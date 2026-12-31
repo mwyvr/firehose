@@ -482,6 +482,15 @@ func TestPerFeedWindowRendersSlowFeed(t *testing.T) {
 	if !strings.Contains(index, "EMCR Release") {
 		t.Error("per-feed window did not rescue the old item")
 	}
+
+	cfg.Outputs[0].DisplayWindow = firehose.Duration(72 * time.Hour)
+	r = newRenderer(t, cfg, []*firehose.Item{old})
+	if err := r.RenderAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(readFile(t, filepath.Join(cfg.Settings.OutputDir, "index.html")), "EMCR Release") {
+		t.Error("the page's own window did not limit the feed")
+	}
 }
 
 func TestDedupeAlsoViaInMarkup(t *testing.T) {

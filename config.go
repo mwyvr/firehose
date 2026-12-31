@@ -100,6 +100,9 @@ type OutputConf struct {
 	ReadingTime  *bool        `toml:"reading_time"`
 	Atom         AtomScope    `toml:"atom"`
 	AtomItems    *int         `toml:"atom_items"`
+
+	// DisplayWindow also limits feeds that have a longer one. Zero: as in settings.
+	DisplayWindow Duration `toml:"display_window"`
 }
 
 // FeedConf is one [[feed]].
@@ -207,6 +210,19 @@ func (c *Config) WindowFor(fc FeedConf) time.Duration {
 	return c.Settings.DisplayWindow.D()
 }
 
+// WindowOn is how far back a feed's stories show on a page: the feed's own window,
+// up to the page's.
+func (c *Config) WindowOn(out *Output, fc FeedConf) time.Duration {
+	page, own := out.DisplayWindow, fc.DisplayWindow.D()
+	switch {
+	case page <= 0:
+		return c.WindowFor(fc)
+	case own <= 0:
+		return page
+	}
+	return min(own, page)
+}
+
 // MaxItemsFor resolves how many stories a feed may have on a page.
 func (c *Config) MaxItemsFor(fc FeedConf) int {
 	return orDefault(fc.MaxItems, c.Settings.MaxItems)
@@ -219,14 +235,15 @@ func orDefault(override *int, def int) int {
 	return def
 }
 
-// MaxDisplayWindow is the widest window of any feed. One query fetches that much;
-// rendering then narrows it per feed.
+// MaxDisplayWindow is the widest window of any feed or page. One query fetches that
+// much; rendering then narrows it per feed.
 func (c *Config) MaxDisplayWindow() time.Duration {
 	w := c.Settings.DisplayWindow.D()
 	for _, fc := range c.Feeds {
-		if fc.DisplayWindow.D() > w {
-			w = fc.DisplayWindow.D()
-		}
+		w = max(w, fc.DisplayWindow.D())
+	}
+	for _, o := range c.Outputs {
+		w = max(w, o.DisplayWindow.D())
 	}
 	return w
 }
@@ -285,16 +302,17 @@ func (c *Config) ToOutputs() []*Output {
 	for i := range c.Outputs {
 		oc := &c.Outputs[i]
 		outs = append(outs, &Output{
-			Name:         oc.Name,
-			File:         oc.File,
-			Title:        oc.Title,
-			Categories:   oc.Categories,
-			Body:         oc.Body,
-			ExcerptImage: oc.ExcerptImage,
-			ReadingTime:  oc.ReadingTime,
-			Atom:         ResolveAtom(c.Settings.Atom, oc.Atom, ""),
-			AtomItems:    orDefault(oc.AtomItems, c.Settings.AtomItems),
-			InNav:        true,
+			Name:          oc.Name,
+			File:          oc.File,
+			Title:         oc.Title,
+			Categories:    oc.Categories,
+			Body:          oc.Body,
+			ExcerptImage:  oc.ExcerptImage,
+			ReadingTime:   oc.ReadingTime,
+			Atom:          ResolveAtom(c.Settings.Atom, oc.Atom, ""),
+			AtomItems:     orDefault(oc.AtomItems, c.Settings.AtomItems),
+			DisplayWindow: oc.DisplayWindow.D(),
+			InNav:         true,
 		})
 	}
 	outs = append(outs, &Output{

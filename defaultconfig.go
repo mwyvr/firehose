@@ -125,6 +125,7 @@ categories = ["example"]
 # body          = "excerpt"   # per-output overrides of the [settings] defaults
 # excerpt_image = "none"
 # reading_time  = false
+# display_window = "72h"      # nothing older on this page, even from feeds with a longer one
 # atom          = "excerpt"
 # atom_items    = 50          # most stories in this page's Atom feed
 

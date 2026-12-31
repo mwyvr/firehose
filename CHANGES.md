@@ -8,7 +8,8 @@
   its newest 200 stories.
 - `max_items` limits how many stories one feed may have on a page, overall or per
   feed. No limit by default.
-- `docs/config.md` describes every feed and output option. The example feed from
+- `display_window` works on a page too, and limits every feed on it.
+- `docs/config.md` describes every option. The example feed from
   `firehose init` is regrouped.
 - An option in the wrong section gets a warning that says where it belongs, and
   `check` ends with the number of warnings.

@@ -3,6 +3,9 @@ package firehose
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 )
@@ -295,5 +298,73 @@ categories = ["*"]
 	}
 	if got := cfg.FontsCSSURL(); got != "" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestPageDisplayWindow(t *testing.T) {
+	const h = time.Hour
+	c := &Config{Settings: Settings{DisplayWindow: Duration(336 * h)}}
+	for _, x := range []struct{ page, feed, want time.Duration }{
+		{0, 0, 336 * h},
+		{0, 720 * h, 720 * h},
+		{72 * h, 0, 72 * h},
+		{72 * h, 720 * h, 72 * h},
+		{72 * h, 24 * h, 24 * h},
+		{720 * h, 0, 720 * h},
+	} {
+		if got := c.WindowOn(&Output{DisplayWindow: x.page}, FeedConf{DisplayWindow: Duration(x.feed)}); got != x.want {
+			t.Errorf("page %v, feed %v: got %v, want %v", x.page, x.feed, got, x.want)
+		}
+	}
+	c.Outputs = []OutputConf{{DisplayWindow: Duration(720 * h)}}
+	if got := c.MaxDisplayWindow(); got != 720*h {
+		t.Errorf("widest: %v", got)
+	}
+	if out := c.ToOutputs()[0]; out.DisplayWindow != 720*h {
+		t.Errorf("lost: %v", out.DisplayWindow)
+	}
+	for _, bad := range []string{"-1h", "721h"} {
+		if _, err := LoadConfig(writeConfig(t, `
+[[output]]
+name = "all"
+file = "index.html"
+display_window = "`+bad+`"
+`)); err == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+}
+
+// Every option is in docs/config.md, in its section's table, and in the init config.
+func TestEveryOptionIsDocumented(t *testing.T) {
+	doc, err := os.ReadFile("docs/config.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for heading, section := range map[string]any{
+		"[settings]": Settings{}, "[fetch]": FetchConfig{}, "[fonts]": FontConfig{},
+		"[[output]]": OutputConf{}, "[[feed]]": FeedConf{},
+	} {
+		_, table, _ := strings.Cut(string(doc), "\n## `"+heading+"`\n")
+		table, _, _ = strings.Cut(table, "\n## ")
+		_, sample, _ := strings.Cut(DefaultConfigTOML(), "\n"+heading)
+		if strings.HasPrefix(heading, "[[") {
+			sample = sample[strings.LastIndex(sample, "[[output]]")+1:]
+		} else {
+			sample, _, _ = strings.Cut(sample, "\n[")
+		}
+		typ := reflect.TypeOf(section)
+		for i := range typ.NumField() {
+			name, _, _ := strings.Cut(typ.Field(i).Tag.Get("toml"), ",")
+			if name == "" || name == "-" {
+				continue
+			}
+			if !strings.Contains(table, "\n| `"+name+"` ") {
+				t.Errorf("docs/config.md: no %s under %s", name, heading)
+			}
+			if !regexp.MustCompile(`(?m)^(# )?` + name + ` *=`).MatchString(sample) {
+				t.Errorf("firehose init: no %s under %s", name, heading)
+			}
+		}
 	}
 }
