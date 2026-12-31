@@ -76,7 +76,7 @@
       else if (s < 86400) label = Math.floor(s / 3600) + "h ago";
       else if (s < 604800) label = Math.floor(s / 86400) + "d ago";
       if (label) {
-        t.setAttribute("title", t.textContent);
+        if (!t.title) t.title = t.textContent;
         t.textContent = label;
       }
     }

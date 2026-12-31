@@ -32,6 +32,7 @@ type itemView struct {
 	Section  string
 	Datetime string
 	Display  string
+	FullTime string
 	Source   string
 	Day      string // set on the first story of each day
 	AlsoVia  string // other feeds that carried the story
@@ -131,7 +132,8 @@ func (r *Renderer) itemView(it *firehose.Item, out *firehose.Output, fm feedMeta
 		URL:      it.URL,
 		HasLink:  it.HasLink(),
 		Datetime: it.Published.In(r.cfg.Location).Format(time.RFC3339),
-		Display:  it.Published.In(r.cfg.Location).Format(timeDisplay),
+		Display:  it.Published.In(r.cfg.Location).Format("15:04"), // under the day's heading
+		FullTime: it.Published.In(r.cfg.Location).Format(timeDisplay),
 		Source:   fm.title,
 		Author:   it.Author,
 	}

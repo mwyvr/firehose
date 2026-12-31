@@ -33,7 +33,7 @@
 <h2 class="feeditem__title">{{if .HasLink}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
 <p class="feeditem__meta">
 {{- if .Source}}<span class="feeditem__source">{{.Source}}</span>{{end -}}
-<span><time datetime="{{.Datetime}}">{{.Display}}</time>{{if .ReadMins}} · <span class="feeditem__readtime">~{{.ReadMins}} min</span>{{end}}</span>
+<span><time datetime="{{.Datetime}}" title="{{.FullTime}}">{{.Display}}</time>{{if .ReadMins}} · <span class="feeditem__readtime">~{{.ReadMins}} min</span>{{end}}</span>
 {{- if .Section}}<span class="feeditem__section">{{.Section}}</span>{{end}}
 {{- if .Author}}<span class="feeditem__author">{{.Author}}</span>{{end}}
 {{- if .AlsoVia}}<span class="feeditem__alsovia"{{if .AlsoAll}} title="{{.AlsoAll}}"{{end}}>also via {{.AlsoVia}}</span>{{end}}

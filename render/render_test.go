@@ -103,7 +103,7 @@ func TestRenderAllSemanticOutput(t *testing.T) {
 	for _, want := range []string{
 		"<h1 class=\"page__title\">Everything</h1>",
 		"<h2 class=\"feeditem__title\"><a href=\"https://a.example/posts/1\">Hello World</a></h2>",
-		"<time datetime=\"2026-07-06T10:00:00Z\">",
+		"<time datetime=\"2026-07-06T10:00:00Z\" title=\"Jul 6, 2026 10:00\">10:00</time>",
 		"<article class=\"feeditem\" id=\"i-" + anchorID("https://a.example/feed", it) + "\">",
 		"A Feed", // source attribution
 		"~2 min", // 240 words / 220 wpm, rounded up
