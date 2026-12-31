@@ -21,7 +21,8 @@
 - Fixed: a story whose own link is unusable keeps the links and images in its
   text. Addresses with a stray `%`, such as `/100%-off`, work, and `#` images are
   removed.
-- The health page counts failing and moved feeds, and lists them first.
+- The health page counts failing and moved feeds, lists them first, and shortens
+  long addresses; hover for the full one.
 - Fixed: the health page says when a feed has no entries, even while its older
   stories still show.
 - Fixed: a user name and password in a story's links or images are no longer

@@ -155,3 +155,13 @@ func TestHealthListsProblemsFirst(t *testing.T) {
 		t.Error("wrong counts for a healthy page")
 	}
 }
+
+func TestShortURL(t *testing.T) {
+	long := "https://a.example/" + strings.Repeat("é", 100)
+	if got := shortURL(long); got != string([]rune(long)[:64])+"…" {
+		t.Error(got)
+	}
+	if got := shortURL(long[:18] + strings.Repeat("é", 46)); got != "" {
+		t.Errorf("64 characters fit, got %s", got)
+	}
+}

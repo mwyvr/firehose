@@ -18,6 +18,7 @@ import (
 type healthRow struct {
 	Title        string
 	URL          string
+	ShortURL     string // URL, cut to fit; empty if it fits
 	Categories   string
 	Status       string
 	Reason       string // why the last fetch failed, or why nothing shows
@@ -53,6 +54,17 @@ func (row healthRow) urgency() int {
 		return 1
 	}
 	return 2
+}
+
+// maxURLText is how much of an address a row shows.
+const maxURLText = 64
+
+// shortURL cuts a long address, or returns "" for one that fits.
+func shortURL(s string) string {
+	if r := []rune(s); len(r) > maxURLText {
+		return string(r[:maxURLText]) + "…"
+	}
+	return ""
 }
 
 // quietAfter is how long a working feed may bring nothing new before it is marked
@@ -121,6 +133,7 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		case row.Reason == "" || row.Cached > 0:
 			row.Reason = "nothing from the last " + firehose.Span(r.cfg.WindowFor(byID[f.ID]))
 		}
+		row.ShortURL = shortURL(row.URL)
 		if row.Title == "" {
 			row.Title = row.URL
 		}
