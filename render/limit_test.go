@@ -119,3 +119,39 @@ func TestHealthShownRespectsLimit(t *testing.T) {
 		t.Errorf("want 2 shown of 3 cached:\n%s", health)
 	}
 }
+
+func TestHealthListsProblemsFirst(t *testing.T) {
+	cfg := testConfig(t)
+	r := newRenderer(t, cfg, nil)
+	stored := []*firehose.Feed{
+		{ID: 1, URL: "https://a.example/f", Title: "Fine"},
+		{ID: 2, URL: "https://b.example/f", Title: "Moved", CanonicalURL: "https://b.example/g"},
+		{ID: 3, URL: "https://c.example/f", Title: "Broken", LastStatus: "http", CanonicalURL: "https://c.example/g"},
+		{ID: 4, URL: "https://d.example/f", Title: "Also fine"},
+	}
+	r.feeds.(*mock.FeedService).FindFeedsFn = func(context.Context, firehose.FeedFilter) ([]*firehose.Feed, error) {
+		return stored, nil
+	}
+	page := func() string {
+		if err := r.RenderAll(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		return readFile(t, filepath.Join(cfg.Settings.OutputDir, "firehose.html"))
+	}
+	health := page()
+	last := -1
+	for _, title := range []string{"Broken", "Moved", "Fine", "Also fine"} {
+		at := strings.Index(health, `health__title">`+title+`<`)
+		if at <= last {
+			t.Errorf("%s is out of order", title)
+		}
+		last = at
+	}
+	if !strings.Contains(health, `4 feeds: <strong class="health__failing">1 failing</strong>, 1 moved.`) {
+		t.Error("wrong counts")
+	}
+	stored = stored[:1]
+	if !strings.Contains(page(), "1 feed: none failing.") {
+		t.Error("wrong counts for a healthy page")
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,7 +39,20 @@ type healthView struct {
 	LinksNewTab bool
 	Version     string
 	Nav         []navLink
-	Feeds       []healthRow
+	Feeds       []healthRow // those needing attention first
+	Failing     int
+	Moved       int
+}
+
+// urgency orders the rows: failing feeds, moved ones, the rest.
+func (row healthRow) urgency() int {
+	switch {
+	case row.Erroring:
+		return 0
+	case row.MovedTo != "":
+		return 1
+	}
+	return 2
 }
 
 // quietAfter is how long a working feed may bring nothing new before it is marked
@@ -113,8 +127,15 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		if !row.Erroring && !f.LastSuccess.IsZero() && now.Sub(newest[f.ID]) > quietAfter {
 			row.Quiet = true
 		}
+		switch row.urgency() {
+		case 0:
+			hv.Failing++
+		case 1:
+			hv.Moved++
+		}
 		hv.Feeds = append(hv.Feeds, row)
 	}
+	slices.SortStableFunc(hv.Feeds, func(a, b healthRow) int { return a.urgency() - b.urgency() })
 
 	var buf bytes.Buffer
 	if err := r.health.Execute(&buf, hv); err != nil {

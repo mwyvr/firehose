@@ -22,6 +22,7 @@
 </nav>
 <h1 class="page__title">firehose</h1>
 <p class="health__intro">Feed health. This page is not linked from the rivers.</p>
+<p class="health__intro">{{len .Feeds}} feed{{if ne (len .Feeds) 1}}s{{end}}: {{if .Failing}}<strong class="health__failing">{{.Failing}} failing</strong>{{else}}none failing{{end}}{{if .Moved}}, {{.Moved}} moved{{end}}.</p>
 </header>
 <main>
 <div class="health-scroll">
