@@ -65,6 +65,9 @@
   taken as a story's image, and a quote right after an image faces the right way.
 - `check` rejects categories with spaces around them, headers that differ only in
   case, and feed addresses without `https:`. An unknown section gets one warning.
+- Fixed: JSON feeds larger than 4 KB were rejected as "not a feed".
+- Fixed: an RSS story without a link uses its `guid`, if that is a web address.
+- Fixed: formatting such as `<cite>` no longer shows in titles.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

@@ -1,6 +1,8 @@
 package feed
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/andybalholm/cascadia"
 	"github.com/mmcdole/gofeed"
+	"github.com/mmcdole/gofeed/json"
 	"github.com/mwyvr/firehose"
 )
 
@@ -71,7 +74,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	}
 
 	body := &trackedReader{r: resp.Body}
-	parsed, err := newParser().Parse(io.LimitReader(body, maxBodyBytes))
+	parsed, err := parseFeed(io.LimitReader(body, maxBodyBytes))
 	if err != nil {
 		if body.err != nil { // the transfer failed, not the document
 			return fail(downloadError(body.err))
@@ -100,8 +103,29 @@ func newParser() *gofeed.Parser {
 	p := gofeed.NewParser()
 	p.RSSTranslator = &rssTranslator{gofeed.DefaultRSSTranslator{DisableContentImageScan: true}}
 	p.AtomTranslator = &atomTranslator{}
-	p.JSONTranslator = &jsonTranslator{}
 	return p
+}
+
+// parseFeed reads a document of any kind. gofeed recognizes JSON only when all of
+// it fits its 4 KB peek, so JSON doesn't go through its detection.
+func parseFeed(r io.Reader) (*gofeed.Feed, error) {
+	br := bufio.NewReader(r)
+	head, _ := br.Peek(512) // an error comes back on the next read
+	if !bytes.HasPrefix(bytes.TrimLeft(head, "\ufeff \t\r\n"), []byte("{")) {
+		return newParser().Parse(br)
+	}
+	doc, err := io.ReadAll(br)
+	if err != nil {
+		return nil, err
+	}
+	src, err := new(json.Parser).Parse(bytes.NewReader(bytes.TrimLeft(doc, "\ufeff")))
+	if err != nil {
+		return nil, err
+	}
+	if src.Version == "" && src.Items == nil { // some other JSON
+		return nil, gofeed.ErrFeedTypeNotDetected
+	}
+	return new(jsonTranslator).Translate(src)
 }
 
 // trackedReader remembers how much was read and why reading stopped, which the

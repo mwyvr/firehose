@@ -132,8 +132,27 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 	}, 0
 }
 
-// plainTitle decodes the entities left in a title that a feed wrote as HTML.
-func plainTitle(title string) string { return html.UnescapeString(title) }
+// titleTags match text formatting around part of a title. A lone tag may be what the
+// title is about, and 10<sup>2</sup> isn't 102.
+var titleTags = func() (res []*regexp.Regexp) {
+	for _, tag := range []string{"em", "i", "strong", "b", "cite", "span", "u", "small", "sub"} {
+		res = append(res, regexp.MustCompile(`(?is)<`+tag+`(?:\s[^<>]*)?>(.*?)</`+tag+`\s*>`))
+	}
+	return res
+}()
+
+// plainTitle decodes the entities and removes the formatting left in a title that a
+// feed wrote as HTML.
+func plainTitle(title string) string {
+	title = html.UnescapeString(title)
+	if !strings.Contains(title, "</") {
+		return title
+	}
+	for _, re := range titleTags {
+		title = re.ReplaceAllString(title, "$1")
+	}
+	return title
+}
 
 // followable reports whether html/template will publish link as it is; it
 // blanks other schemes, leaving a dead title link.

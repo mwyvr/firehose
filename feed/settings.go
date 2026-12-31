@@ -36,7 +36,8 @@ import (
 // 13: entries without a GUID.
 // 14: full texts stripped of everything.
 // 15: blank GUIDs and authors, quotes after images.
-const pipelineVersion = 15
+// 16: links from GUIDs, formatting in titles.
+const pipelineVersion = 16
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
@@ -148,7 +149,7 @@ func snippet(body []byte) string {
 // analyzeProbeBody fills in what the document itself tells.
 func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error) {
 	loc := feedLocation(tz)
-	parsed, err := newParser().ParseString(string(body))
+	parsed, err := parseFeed(bytes.NewReader(body))
 	if err != nil {
 		p.BodySnippet = snippet(body)
 		return p, parseError(err, int64(len(body)), p.ContentType)

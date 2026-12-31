@@ -2,6 +2,7 @@ package feed
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -52,20 +53,38 @@ func retryAfter(resp *http.Response, now time.Time) time.Duration {
 	return min(max(wait, 0), maxWait)
 }
 
-// rssTranslator adds the channel's ttl, which gofeed's own leaves out.
+// rssTranslator adds what gofeed's own leaves out: the channel's ttl, and the link
+// of an item that has it only as a permanent GUID.
 type rssTranslator struct{ gofeed.DefaultRSSTranslator }
 
 const ttlKey = "ttl"
 
 func (t *rssTranslator) Translate(feed any) (*gofeed.Feed, error) {
 	out, err := t.DefaultRSSTranslator.Translate(feed)
-	if src, ok := feed.(*rss.Feed); ok && err == nil && src.TTL != "" {
+	src, ok := feed.(*rss.Feed)
+	if err != nil || !ok {
+		return out, err
+	}
+	if src.TTL != "" {
 		if out.Custom == nil {
 			out.Custom = map[string]string{}
 		}
 		out.Custom[ttlKey] = src.TTL
 	}
-	return out, err
+	if len(src.Items) != len(out.Items) {
+		return out, nil
+	}
+	for i, item := range src.Items {
+		if g := item.GUID; strings.TrimSpace(out.Items[i].Link) == "" && g != nil && g.IsPermalink == "true" && isWebAddress(g.Value) {
+			out.Items[i].Link = strings.TrimSpace(g.Value)
+		}
+	}
+	return out, nil
+}
+
+func isWebAddress(s string) bool {
+	u, err := url.Parse(strings.TrimSpace(s))
+	return err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https")
 }
 
 var updatePeriods = map[string]time.Duration{

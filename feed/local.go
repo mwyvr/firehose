@@ -44,7 +44,7 @@ func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 	}
 	defer func() { _ = fh.Close() }()
 
-	parsed, err := newParser().Parse(io.LimitReader(fh, maxBodyBytes))
+	parsed, err := parseFeed(io.LimitReader(fh, maxBodyBytes))
 	if err != nil {
 		return fail(parseError(err, fi.Size(), ""))
 	}

@@ -36,9 +36,9 @@ func TestLocalPipeFails(t *testing.T) {
 }
 
 func TestOddJSONFeed(t *testing.T) {
-	parsed, err := newParser().ParseString(`{"version":"https://jsonfeed.org/version/1.1","title":"T","items":[null,
+	parsed, err := parseFeed(strings.NewReader(`{"version":"https://jsonfeed.org/version/1.1","title":"T","items":[null,
 		{"id":" ","url":"https://x.example/a","title":"A","author":{"name":"  "}},
-		{"id":" ","url":"https://x.example/b","title":"B"}]}`)
+		{"id":" ","url":"https://x.example/b","title":"B"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package feed
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,7 +11,7 @@ import (
 
 func bodyOf(t *testing.T, doc string) *firehose.Item {
 	t.Helper()
-	parsed, err := newParser().ParseString(doc)
+	parsed, err := parseFeed(strings.NewReader(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
