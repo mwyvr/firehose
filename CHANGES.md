@@ -57,6 +57,8 @@
   with no empty "Read more".
 - Fixed: a feed's login is no longer sent over plain HTTP when its HTTPS address
   redirects there. Such a feed may now fail; give it a working HTTPS address.
+- Fixed: changing a feed's settings no longer drops a stored story when the feed
+  lists another with the same path on a different host.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

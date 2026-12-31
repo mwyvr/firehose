@@ -142,7 +142,7 @@ func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time
 	if changed && len(parsed.Items) > 0 {
 		res.upd.SettingsKey = &key
 		if res.replace = replacesItems(fd.SettingsKey, key); res.replace {
-			res.listed = listedIdentities(parsed)
+			res.listed = listedIdentities(parsed, fd.RewriteHost)
 		}
 	}
 }

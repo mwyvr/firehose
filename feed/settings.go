@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/mmcdole/gofeed"
@@ -34,7 +35,8 @@ import (
 // 12: plain text in JSON and Atom feeds.
 // 13: entries without a GUID.
 // 14: full texts stripped of everything.
-const pipelineVersion = 14
+// 15: blank GUIDs and authors, quotes after images.
+const pipelineVersion = 15
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means
@@ -80,12 +82,23 @@ func (f *Fetcher) unlistedItems(ctx context.Context, res result) ([]*firehose.It
 	if err != nil {
 		return nil, err
 	}
+	have := make(map[string]bool, len(stored))
+	for _, it := range stored {
+		it.GUID = firehose.RewriteHost(it.GUID, fd.RewriteHost)
+		have[it.GUID] = true
+	}
+	// A story is listed under its own GUID, or under one that differs only in its
+	// host and is no other story's.
+	listed := func(guid string) bool {
+		return slices.ContainsFunc(res.listed[hostless(guid)], func(id string) bool {
+			return id == guid || !have[id]
+		})
+	}
 	var kept []*firehose.Item
 	for _, it := range stored {
-		if res.listed[hostless(it.GUID)] {
+		if listed(it.GUID) {
 			continue
 		}
-		it.GUID = firehose.RewriteHost(it.GUID, fd.RewriteHost)
 		it.URL = firehose.RewriteHost(it.URL, fd.RewriteHost)
 		if !skipByFilters(fd, it.Title, it.BodyHTML, it.SummaryHTML, it.URL) {
 			kept = append(kept, it)
@@ -94,10 +107,11 @@ func (f *Fetcher) unlistedItems(ctx context.Context, res result) ([]*firehose.It
 	return kept, nil
 }
 
-func listedIdentities(parsed *gofeed.Feed) map[string]bool {
-	listed := make(map[string]bool, len(parsed.Items))
+func listedIdentities(parsed *gofeed.Feed, rules map[string]string) map[string][]string {
+	listed := make(map[string][]string, len(parsed.Items))
 	for _, id := range entryIDs(parsed) {
-		listed[hostless(id)] = true
+		key := hostless(id)
+		listed[key] = append(listed[key], firehose.RewriteHost(id, rules))
 	}
 	return listed
 }

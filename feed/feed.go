@@ -92,8 +92,8 @@ type result struct {
 	wait    time.Duration // the site asked for this long a wait
 	blocked bool          // stopped by Cloudflare, which tends to pass
 
-	replace bool            // items replace what is stored for the feed
-	listed  map[string]bool // identities in the document, when replacing
+	replace bool                // items replace what is stored for the feed
+	listed  map[string][]string // the document's GUIDs by hostless form, when replacing
 }
 
 // Run fetches the feeds that are due and stores what they bring. A failed fetch is

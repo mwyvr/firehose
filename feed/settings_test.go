@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
+	"github.com/mmcdole/gofeed"
 	"github.com/mwyvr/firehose"
 	"github.com/mwyvr/firehose/mock"
 )
@@ -73,5 +75,45 @@ func TestFailedItemWriteLeavesFeedAlone(t *testing.T) {
 	}
 	if len(h.updates) != 0 {
 		t.Errorf("feed updated despite the failed write: %+v", h.updates)
+	}
+}
+
+func TestUnlistedStoriesOnOtherHosts(t *testing.T) {
+	const a, b = "https://a.example/?p=1", "https://b.example/?p=1"
+	rules := map[string]string{"a.example": "b.example"}
+	for name, c := range map[string]struct {
+		stored []string
+		listed string
+		rules  map[string]string
+		want   []string
+	}{
+		"same path, another host": {[]string{a, b}, b, nil, []string{a}},
+		"rule added":              {[]string{a}, a, rules, nil},
+		"rule removed":            {[]string{b}, a, nil, nil},
+		"unlisted, rule added":    {[]string{a + "0"}, a, rules, []string{b + "0"}},
+	} {
+		f := NewFetcher(testConfig(), nil, &mock.ItemService{
+			FindItemsFn: func(context.Context, firehose.ItemFilter) ([]*firehose.Item, error) {
+				var items []*firehose.Item
+				for _, guid := range c.stored {
+					items = append(items, &firehose.Item{GUID: guid})
+				}
+				return items, nil
+			},
+		})
+		parsed := &gofeed.Feed{Items: []*gofeed.Item{{GUID: c.listed}}}
+		kept, err := f.unlistedItems(context.Background(), result{
+			feed: &firehose.Feed{RewriteHost: c.rules}, listed: listedIdentities(parsed, c.rules),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, it := range kept {
+			got = append(got, it.GUID)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: kept %v, want %v", name, got, c.want)
+		}
 	}
 }
