@@ -11,6 +11,8 @@
 - `display_window` works on a page too, and limits every feed on it.
 - `docs/config.md` describes every option. The example feed from
   `firehose init` is regrouped.
+- `extras/ffind` searches the stored stories from the command line.
+- `docs/deploy.md`: running the server targets without a sudo password.
 - An option in the wrong section gets a warning that says where it belongs, and
   `check` ends with the number of warnings.
 - Fixed: a keyword with spaces around it, such as `" ai "`, matches at the start

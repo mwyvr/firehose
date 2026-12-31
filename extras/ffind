@@ -1,0 +1,15 @@
+#!/bin/sh
+# ffind words...: search the stories firehose has stored, displayed or not, best
+# match first. "Quoted words" match as a phrase. See docs/deploy.md.
+[ -n "$*" ] || { echo 'usage: ffind words...' >&2; exit 2; }
+
+query=$(for word; do printf '"%s" ' "$(printf %s "$word" | tr -d "\"'")"; done)
+
+sqlite3 -separator ' | ' "${FIREHOSE_DB:-/var/lib/firehose/cache.db}" <<SQL
+.timeout 5000
+CREATE VIRTUAL TABLE temp.s USING fts5(title, body, feed, day, url, tokenize='porter');
+INSERT INTO s SELECT i.title, i.body_html || ' ' || i.summary_html, f.title,
+  substr(i.published, 1, 10), i.url FROM main.item i JOIN main.feed f ON f.id = i.feed_id;
+SELECT day, feed, title, url FROM s WHERE s MATCH '{title body} : ($query)'
+  ORDER BY bm25(s, 5, 1) LIMIT 15;
+SQL

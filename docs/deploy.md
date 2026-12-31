@@ -119,11 +119,8 @@ sudo -u firehose firehose -config /etc/firehose/config.toml -force
 sudo -u firehose firehose -config /etc/firehose/config.toml -force example
 ```
 
-Or, to run `firehose` without a sudo password prompt:
-
-```
-<username> ALL=(root) NOPASSWD: /usr/bin/systemctl restart firehose.service
-```
+To do this without a password, see
+[sudo without a password](#sudo-without-a-password).
 
 6. Verify
 
@@ -196,6 +193,51 @@ restorecon -Rv /var/www/firehose
 
 (Label to whatever context your server's policy reads; mox setups vary.)
 
+## sudo without a password
+
+The Makefile's server targets use `sudo` over ssh. To run them without typing a
+password, while everything else still asks, allow only those commands. For a user
+`alice`, with `sudo visudo -f /etc/sudoers.d/firehose`:
+
+```
+# make deploy, bump
+alice ALL=(root) NOPASSWD: /usr/bin/systemctl start firehose.service, /usr/bin/systemctl restart firehose.service
+alice ALL=(root) NOPASSWD: /usr/bin/install -m 0755 /tmp/firehose.new /usr/local/bin/firehose
+# make logs
+alice ALL=(root) NOPASSWD: /usr/bin/journalctl -u firehose.service --no-pager -n 200
+# make force, and ffind (below)
+alice ALL=(firehose) NOPASSWD: /usr/local/bin/firehose, /usr/local/bin/ffind
+```
+
+`sudo -l` lists what applies. The last matching rule wins, so a later
+`NOPASSWD: ALL` makes these moot. `make purge` is left out on purpose: it deletes
+every stored story.
+
+## Searching stored stories
+
+[extras/ffind](../extras/ffind) searches everything in the cache, including stories
+too old to display. It needs the `sqlite3` command on the server.
+
+```sh
+scp extras/ffind yourhost:/tmp/
+ssh -t yourhost sudo install -m 0755 /tmp/ffind /usr/local/bin/ffind
+```
+
+```sh
+sudo -u firehose ffind bridge closure      # both words, anywhere
+sudo -u firehose ffind "bridge closure"    # the phrase
+```
+
+Endings don't matter: `evacuated` finds "evacuation". To search from your
+workstation, add this to `~/.zshrc` or `~/.bashrc`:
+
+```sh
+ffind() { ssh yourhost "sudo -u firehose /usr/local/bin/ffind $(printf '%q ' "$@")"; }
+```
+
+It finds only what is stored, 30 days by default. For a longer memory, raise
+`cache_retention`, and back up the cache.
+
 ## Upgrades
 
 One command from the workstation — builds, uploads, checks
@@ -219,5 +261,5 @@ sudo systemctl start firehose.service
 
 No restart needed — the next timer run uses the new binary. The cache is
 disposable; if a schema change ever requires it, delete
-`/var/lib/firehose/cache.db` and the next run rebuilds it (you lose nothing but
-one fetch cycle of dedupe history).
+`/var/lib/firehose/cache.db` and the next run rebuilds it from what the feeds still
+list. Older stories are gone.
