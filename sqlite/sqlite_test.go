@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -484,6 +485,50 @@ func TestOverlappingRunsMigrateOnce(t *testing.T) {
 			if err := <-errs; err != nil {
 				t.Error(err)
 			}
+		}
+	}
+}
+
+// Stories with the same time keep the feed's order, and one added later goes first.
+func TestSameTimeKeepsFeedOrder(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	fs, is := sqlite.NewFeedService(db), sqlite.NewItemService(db)
+	if err := fs.SyncFeeds(ctx, []*firehose.Feed{{URL: "https://x.example/feed"}}); err != nil {
+		t.Fatal(err)
+	}
+	feeds, err := fs.FindFeeds(ctx, firehose.FeedFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		listed []string
+		store  func(context.Context, []*firehose.Item) error
+	}{
+		{[]string{"c", "b", "a"}, is.UpsertItems},
+		{[]string{"d", "c", "b", "a"}, is.UpsertItems},
+		{[]string{"d", "c", "b", "a"}, func(ctx context.Context, items []*firehose.Item) error {
+			return is.ReplaceItems(ctx, feeds[0].ID, items)
+		}},
+	} {
+		var items []*firehose.Item
+		for _, guid := range c.listed {
+			items = append(items, &firehose.Item{FeedID: feeds[0].ID, GUID: guid, Published: day, FetchedAt: day})
+		}
+		if err := c.store(ctx, items); err != nil {
+			t.Fatal(err)
+		}
+		stored, err := is.FindItems(ctx, firehose.ItemFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, it := range stored {
+			got = append(got, it.GUID)
+		}
+		if !slices.Equal(got, c.listed) {
+			t.Errorf("listed %v, got %v", c.listed, got)
 		}
 	}
 }

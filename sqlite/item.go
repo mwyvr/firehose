@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
 	"time"
 
@@ -171,7 +172,9 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 	}
 	defer func() { _ = upStmt.Close() }()
 
-	for _, it := range items {
+	// Feeds list the newest first. Of stories with the same time, the latest id
+	// shows first, so the last listed gets the first id.
+	for _, it := range slices.Backward(items) {
 		id := it.ID
 		if id.IsNil() {
 			// Use the entry's stored id if there is one.

@@ -51,6 +51,8 @@
 - Fixed: a run started during another waits instead of failing with "database is
   locked".
 - `check` rejects `rewrite_host` hosts that differ only in case.
+- Fixed: stories with the same time, or no date, show in the order their feed lists
+  them, not in reverse. Those already stored stay as they are.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:
