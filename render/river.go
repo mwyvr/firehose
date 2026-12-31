@@ -41,6 +41,7 @@ type itemView struct {
 	ReadMins int
 	NoteURL  template.URL // template.URL, so the operator can use any scheme
 	BodyHTML template.HTML
+	Teaser   bool // small screens may cut the body, as the link has the rest
 	Expand   bool
 	FullHTML template.HTML
 }
@@ -163,6 +164,7 @@ func (r *Renderer) itemView(it *firehose.Item, out *firehose.Output, fm feedMeta
 		// A teaser has nothing more to expand.
 	default: // BodyExcerpt
 		v.BodyHTML = template.HTML(excerpt(it, s.ExcerptWords, img))
+		v.Teaser = v.HasLink && leadImageHTML(it, img) == ""
 	}
 	return v
 }

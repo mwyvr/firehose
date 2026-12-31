@@ -683,3 +683,30 @@ func TestExcerptDropsEmptiedParagraphs(t *testing.T) {
 		}
 	}
 }
+
+// Small screens cut an excerpt only where the rest can be read elsewhere.
+func TestTeaserMark(t *testing.T) {
+	const mark = "feeditem__body--teaser"
+	for _, x := range []struct {
+		name string
+		body firehose.BodyScope
+		link string
+		want bool
+	}{
+		{"excerpt", firehose.BodyExcerpt, "https://a.example/1", true},
+		{"no link", firehose.BodyExcerpt, "", false},
+		{"full", firehose.BodyFull, "https://a.example/1", false},
+		{"expands", firehose.BodyExcerptExpand, "https://a.example/1", false},
+	} {
+		cfg := testConfig(t)
+		cfg.Outputs[0].Body = x.body
+		it := fixedItem("Story", true)
+		it.URL = x.link
+		if err := newRenderer(t, cfg, []*firehose.Item{it}).RenderAll(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(readFile(t, filepath.Join(cfg.Settings.OutputDir, "index.html")), mark); got != x.want {
+			t.Errorf("%s: marked %t", x.name, got)
+		}
+	}
+}
