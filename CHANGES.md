@@ -53,6 +53,8 @@
 - `check` rejects `rewrite_host` hosts that differ only in case.
 - Fixed: stories with the same time, or no date, show in the order their feed lists
   them, not in reverse. Those already stored stay as they are.
+- Fixed: a full text that `strip_selectors` empties gives way to the description,
+  with no empty "Read more".
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

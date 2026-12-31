@@ -105,6 +105,10 @@ func (f *Fetcher) itemFromEntry(fd *firehose.Feed, feedURL string, entry *gofeed
 		link = ""
 	}
 	clean, summary, words := f.renderVoice(raw, summaryRaw, base, strip, budget)
+	if fullContent && blankHTML(clean) { // strip_selectors took it all
+		fullContent = false
+		clean, summary, words = f.renderVoice(summaryRaw, "", base, strip, budget)
+	}
 	title := plainTitle(entry.Title)
 
 	if skipByFilters(fd, title, clean, summary, link) {

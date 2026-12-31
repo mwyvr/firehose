@@ -33,7 +33,8 @@ import (
 // 11: repeated entries, "data:" images, blocks in figures, links in code.
 // 12: plain text in JSON and Atom feeds.
 // 13: entries without a GUID.
-const pipelineVersion = 13
+// 14: full texts stripped of everything.
+const pipelineVersion = 14
 
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means

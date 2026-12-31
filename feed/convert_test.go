@@ -173,3 +173,14 @@ func TestBlankContentFallsBackToSummary(t *testing.T) {
 		t.Error("an image alone is content")
 	}
 }
+
+func TestStrippedFullTextFallsBackToSummary(t *testing.T) {
+	const entry = `<item><guid>1</guid><description>one two</description><content:encoded><![CDATA[<div class="x">gone</div>]]></content:encoded></item>`
+	got := itemsOf(t, entry, ".x")[0]
+	if got.FullContent || !strings.Contains(got.BodyHTML, "one two") || got.SummaryHTML != "" || got.WordCount != 2 {
+		t.Errorf("%+v", got)
+	}
+	if got := itemsOf(t, entry)[0]; !got.FullContent || !strings.Contains(got.BodyHTML, "gone") {
+		t.Errorf("nothing stripped: %+v", got)
+	}
+}
