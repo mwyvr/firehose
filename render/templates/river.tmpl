@@ -35,8 +35,8 @@
 {{- if .Source}}<span class="feeditem__source">{{.Source}}</span>{{end -}}
 <span><time datetime="{{.Datetime}}" title="{{.FullTime}}">{{.Display}}</time>{{if .ReadMins}}<span class="feeditem__readtime">~{{.ReadMins}} min</span>{{end}}</span>
 {{- if .Section}}<span class="feeditem__section">{{.Section}}</span>{{end}}
-{{- if .Author}}<span class="feeditem__author">{{.Author}}</span>{{end}}
-{{- if .AlsoVia}}<span class="feeditem__alsovia"{{if .AlsoAll}} title="{{.AlsoAll}}"{{end}}>also via {{.AlsoVia}}</span>{{end}}
+{{- if .Author}}<span class="feeditem__author" title="{{.Author}}">{{.Author}}</span>{{end}}
+{{- if .AlsoVia}}<span class="feeditem__alsovia" title="{{.AlsoAll}}"><span>also via {{.AlsoVia}}</span>{{if .AlsoMore}} +{{.AlsoMore}}{{end}}</span>{{end}}
 {{- if or .HasLink .NoteURL}}<span class="feeditem__tools{{if .NoteURL}} feeditem__tools--note{{end}}">
 {{- if .HasLink}}<button class="copy" data-copy="{{.URL}}" title="Copy link" aria-label="Copy link">⧉</button> <button class="copy" data-copy="[{{.Title}}]({{.URL}})" title="Copy Markdown link" aria-label="Copy Markdown link">M↓</button>{{end}}
 {{- if .NoteURL}} <a class="note" href="{{.NoteURL}}">note</a>{{end}}</span>{{end -}}

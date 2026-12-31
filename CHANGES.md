@@ -18,6 +18,7 @@
   own address, and keeps the feed listed first in the config.
 - A story dated in the future, as from a wrong time zone, takes the time it was
   first seen. A day ahead was allowed before.
+- "also via" names one feed and counts the rest; hover for all of them.
 - "The post ... appeared first on ..." and authors named "none" are removed.
 - `extras/ffind` searches the stored stories from the command line.
 - `docs/deploy.md`: running the server targets without a sudo password.

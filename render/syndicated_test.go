@@ -72,16 +72,21 @@ func TestDedupeSyndicated(t *testing.T) {
 	}
 }
 
-func TestShortList(t *testing.T) {
-	for _, x := range [][3]string{
-		{"", "", ""}, {"A", "A", ""}, {"A,B", "A, B", ""}, {"A,B,C", "A and 2 more", "A, B, C"},
+func TestAlsoViaCount(t *testing.T) {
+	r := newRenderer(t, testConfig(t), nil)
+	for _, x := range []struct {
+		more int
+		want string
+	}{
+		{0, `title="All"><span>also via A</span></span>`},
+		{5, `title="All"><span>also via A</span> +5</span>`},
 	} {
-		var names []string
-		if x[0] != "" {
-			names = strings.Split(x[0], ",")
+		var b strings.Builder
+		if err := r.river.Execute(&b, pageView{Items: []itemView{{AlsoVia: "A", AlsoMore: x.more, AlsoAll: "All"}}}); err != nil {
+			t.Fatal(err)
 		}
-		if short, all := shortList(names); short != x[1] || all != x[2] {
-			t.Errorf("%s: %q, %q", x[0], short, all)
+		if !strings.Contains(b.String(), x.want) {
+			t.Errorf("%d more: no %s", x.more, x.want)
 		}
 	}
 }
