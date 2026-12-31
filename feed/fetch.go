@@ -186,14 +186,23 @@ var credentialHeaders = map[string]bool{
 	"Proxy-Authorization": true, "Proxy-Authenticate": true, "Www-Authenticate": true,
 }
 
-// sameSite reports whether to is on configured's host or a subdomain of it.
+// sameSite reports whether to is on configured's host or a subdomain of it, and as
+// secure.
 func sameSite(configured string, to *url.URL) bool {
 	from, err := url.Parse(configured)
 	if err != nil {
 		return false
 	}
+	if insecure(from, to) {
+		return false
+	}
 	a, b := strings.ToLower(from.Hostname()), strings.ToLower(to.Hostname())
 	return a == b || strings.HasSuffix(b, "."+a)
+}
+
+// insecure reports whether going from one address to another gives up HTTPS.
+func insecure(from, to *url.URL) bool {
+	return from.Scheme == "https" && to.Scheme != "https"
 }
 
 // buildFeedRequest builds the request that fetches and `firehose test` share.
@@ -264,6 +273,11 @@ func doFollow(base *http.Client, req *http.Request) (*http.Response, redirectTra
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
 			return firehose.Errorf(firehose.EHTTP, "gave up after 10 redirects")
+		}
+		if insecure(via[0].URL, req.URL) { // net/http compares only the hosts
+			for h := range credentialHeaders {
+				req.Header.Del(h)
+			}
 		}
 		switch req.Response.StatusCode {
 		case http.StatusMovedPermanently, http.StatusPermanentRedirect:

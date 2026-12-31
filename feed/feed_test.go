@@ -840,3 +840,53 @@ func TestQuotesAfterEllipsis(t *testing.T) {
 		}
 	}
 }
+
+// net/http compares only the hosts when it passes a login on.
+func TestLoginStaysOnHTTPS(t *testing.T) {
+	headers := map[string]string{"Authorization": "Bearer S", "Cookie": "s=S", "X-Plain": "1"}
+	for _, c := range []struct {
+		from, to string
+		want     bool
+	}{
+		{"https://a.example/f", "http://a.example/f", false},
+		{"http://a.example/f", "http://a.example/g", true},
+		{"http://a.example/f", "https://a.example/f", true},
+	} {
+		fd := &firehose.Feed{URL: c.from, CanonicalURL: c.to, Headers: headers}
+		req, err := buildFeedRequest(context.Background(), firehose.FetchConfig{}, fd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := req.Header.Get("Authorization") != ""; got != c.want {
+			t.Errorf("remembered %s to %s: login sent %v", c.from, c.to, got)
+		}
+	}
+
+	var got http.Header
+	plain := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r.Header }))
+	defer plain.Close()
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			http.Redirect(w, r, srv.URL+"/next", http.StatusFound)
+			return
+		}
+		if r.Header.Get("Authorization") == "" {
+			t.Error("the login didn't follow an HTTPS redirect")
+		}
+		http.Redirect(w, r, plain.URL+"/f", http.StatusMovedPermanently)
+	}))
+	defer srv.Close()
+	req, err := buildFeedRequest(context.Background(), firehose.FetchConfig{}, &firehose.Feed{URL: srv.URL + "/start", Headers: headers})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, _, err := doFollow(srv.Client(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if got.Get("Authorization") != "" || got.Get("Cookie") != "" || got.Get("X-Plain") != "1" {
+		t.Errorf("sent over plain HTTP: %v", got)
+	}
+}

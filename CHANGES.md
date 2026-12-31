@@ -55,6 +55,8 @@
   them, not in reverse. Those already stored stay as they are.
 - Fixed: a full text that `strip_selectors` empties gives way to the description,
   with no empty "Read more".
+- Fixed: a feed's login is no longer sent over plain HTTP when its HTTPS address
+  redirects there. Such a feed may now fail; give it a working HTTPS address.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:
