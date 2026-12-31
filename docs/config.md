@@ -143,6 +143,34 @@ Text matching ignores case and finds words inside others: `"ads"` also drops
 "roads". Put spaces around a word, `" ads "`, to match only the whole word; that
 misses it before punctuation, as in "ads,". Excludes win over includes.
 
+### Keeping a feed to your region
+
+A national or world feed can crowd out the local ones. `max_items` doesn't help, as it
+keeps the newest from anywhere. Look at how the feed's titles name a place, with
+`firehose test URL`, and filter on that.
+
+```toml
+# "2026-12-24 06:46:58 UTC: M2.72 244 km WNW of Port Hardy, BC"
+[[feed]]
+url            = "https://www.earthquakescanada.nrcan.gc.ca/cache/earthquakes/canada-en.atom"
+title          = "Earthquakes: BC and Alberta"
+categories     = ["alerts"]
+include        = [", BC", ", AB"]           # the comma avoids matches inside words
+exclude        = [": M0", ": M1", ": M-"]   # nothing under magnitude 2
+display_window = "168h"                     # a week
+
+# "M 4.5 - 289 km ESE of Attu Station, Alaska"
+[[feed]]
+url            = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.atom"
+title          = "USGS: Canada and northwest US, 4.5+"
+categories     = ["alerts"]
+include        = ["Canada", "Washington", "Oregon"]
+display_window = "168h"
+```
+
+A keyword that never matches hides everything without an error. The health page then
+says "no entries kept" and how many were filtered out.
+
 ## `[[output]]`
 
 Each output is a page. `name` and `file` are required.
