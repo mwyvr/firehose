@@ -86,7 +86,7 @@ Only `url` is required.
 | `strip_selectors` | `["div.share"]`               | Removes these parts of each story, by CSS selector. |
 | `timezone`        | `"America/Edmonton"`          | The zone of dates that come without one. |
 | `rewrite_host`    | `{ "wrong.example" = "right.example" }` | Corrects the host in links and GUIDs, subdomains included. |
-| `fetch_every`     | `"6h"`                        | Least time between fetches. By default, every run. |
+| `fetch_every`     | `"6h"`                        | Time between fetches, though a run up to 15 minutes early counts. By default, every run. |
 | `user_agent`      | `"Mozilla/5.0 ..."`           | Replaces firehose's own, for sites that block it. |
 | `headers`         | `{ "Accept-Language" = "fr" }` | Extra request headers. |
 

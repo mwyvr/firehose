@@ -63,6 +63,8 @@
   `firehose test` survives a null entry in a JSON feed.
 - Fixed: blank IDs and authors in JSON feeds count as missing, `#` is no longer
   taken as a story's image, and a quote right after an image faces the right way.
+- `check` rejects categories with spaces around them, headers that differ only in
+  case, and feed addresses without `https:`. An unknown section gets one warning.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

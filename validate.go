@@ -121,7 +121,7 @@ func (c *Config) Validate() error {
 		}
 		for _, cat := range o.Categories {
 			if !validCategory(cat) {
-				return Errorf(EINVALID, "output %q: category %q must not be blank or contain a line break", o.Name, cat)
+				return Errorf(EINVALID, "output %q: category %q must not be blank, contain a line break, or start or end with a space", o.Name, cat)
 			}
 			if cat == "*" {
 				haveAll = true
@@ -201,6 +201,14 @@ func (c *Config) Validate() error {
 			}
 			seenHost[host] = true
 		}
+		seenHeader := map[string]bool{}
+		for name := range fd.Headers {
+			name = strings.ToLower(name)
+			if seenHeader[name] {
+				return Errorf(EINVALID, "feed %s: headers lists %q twice", PublicURL(fd.URL), name)
+			}
+			seenHeader[name] = true
+		}
 		if IsLocalFeed(fd.URL) && !strings.HasPrefix(LocalFeedPath(fd.URL), "/") {
 			return Errorf(EINVALID,
 				"feed %s: local feed path must be absolute (the systemd unit's working directory is not yours)", PublicURL(fd.URL))
@@ -226,7 +234,7 @@ func (c *Config) Validate() error {
 		}
 		for _, cat := range fd.Categories {
 			if !validCategory(cat) {
-				return Errorf(EINVALID, "feed %s: category %q must not be blank or contain a line break", PublicURL(fd.URL), cat)
+				return Errorf(EINVALID, "feed %s: category %q must not be blank, contain a line break, or start or end with a space", PublicURL(fd.URL), cat)
 			}
 		}
 		if !haveAll {
@@ -271,10 +279,10 @@ func (s Settings) cacheInOutputDir() string {
 	return rel
 }
 
-// validCategory reports whether the cache, which stores a feed's categories one
-// per line, can hold s.
+// validCategory reports whether s can match, and whether the cache, which stores a
+// feed's categories one per line, can hold it.
 func validCategory(s string) bool {
-	return strings.TrimSpace(s) != "" && !strings.Contains(s, "\n")
+	return s != "" && s == strings.TrimSpace(s) && !strings.Contains(s, "\n")
 }
 
 // validBaseURL reports whether page addresses can be built on s.

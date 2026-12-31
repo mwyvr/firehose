@@ -156,7 +156,7 @@ categories = ["example"]               # the sections it appears in; may be seve
 
 # Fetching. Some sites block robots; compare "firehose test URL" with
 # "firehose test -ua 'Mozilla/5.0 ...' URL" before setting user_agent.
-# fetch_every     = "6h"               # least time between fetches; default every run
+# fetch_every     = "6h"               # time between fetches, give or take 15 minutes; default every run
 # user_agent      = "Mozilla/5.0 ..."
 # headers         = { "Accept-Language" = "en-CA" }  # extra request headers
 

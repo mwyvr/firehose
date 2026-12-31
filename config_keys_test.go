@@ -3,7 +3,6 @@ package firehose
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 )
 
@@ -20,10 +19,10 @@ func TestUnusedKeys(t *testing.T) {
 		{"before any section", "atom_items = 10\n" + base,
 			"atom_items has no effect outside any section; it goes under [settings] or [[output]]"},
 		{"misspelled", base + "titel = \"x\"\n", `unknown config key "output.titel"`},
-		{"unknown section", base + "[sitings]\nbody = \"full\"\n", `unknown config key "sitings.body"`},
+		{"unknown section", base + "[sitings]\nbody = \"full\"\n", `unknown config key "sitings"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := warningsFor(t, tc.toml); !slices.Contains(got, tc.want) {
+			if got := warningsFor(t, tc.toml); len(got) != 1 || got[0] != tc.want {
 				t.Errorf("warnings = %q, want %q", got, tc.want)
 			}
 		})

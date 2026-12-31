@@ -168,15 +168,23 @@ func LoadConfig(path string) (*Config, error) {
 
 	// misspelled, misplaced, or unknown keys are not fatal; several feeds may
 	// have the same one
-	for _, key := range md.Undecoded() {
+	unused := md.Undecoded()
+	for _, key := range unused {
+		inUnused := slices.ContainsFunc(unused, func(k toml.Key) bool {
+			return len(k) < len(key) && slices.Equal(k, key[:len(k)])
+		})
+		if inUnused {
+			continue // its section has the warning
+		}
 		if w := unusedKey(key); !slices.Contains(cfg.Warnings, w) {
 			cfg.Warnings = append(cfg.Warnings, w)
 		}
 	}
 
-	// A bare absolute path is a local feed
+	// A bare absolute path is a local feed; //host/path is a web address without
+	// its scheme.
 	for i, fc := range cfg.Feeds {
-		if strings.HasPrefix(fc.URL, "/") {
+		if strings.HasPrefix(fc.URL, "/") && !strings.HasPrefix(fc.URL, "//") {
 			cfg.Feeds[i].URL = "file://" + fc.URL
 		}
 	}

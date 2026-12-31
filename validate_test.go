@@ -1,6 +1,8 @@
 package firehose
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -279,5 +281,31 @@ func TestRewriteHostKeysAreDistinct(t *testing.T) {
 	c.Feeds = []FeedConf{{URL: "https://x.example/f", RewriteHost: map[string]string{"b.example": "c.example", "B.example": "d.example"}}}
 	if err := c.Validate(); err == nil {
 		t.Error("two rules for one host pass")
+	}
+}
+
+func TestCheckRejectsSlips(t *testing.T) {
+	config := func(category, url string, headers string) string {
+		return "[settings]\noutput_dir = \"o\"\ncache_db = \"c\"\n[[output]]\nname = \"all\"\nfile = \"a.html\"\n" +
+			"[[output]]\nname = \"t\"\nfile = \"t.html\"\ncategories = [\"" + category + "\"]\n" +
+			"[[feed]]\nurl = \"" + url + "\"\nheaders = {" + headers + "}\n"
+	}
+	const feed, header = "https://x.example/f", `Cookie = "a"`
+	for name, c := range map[string]struct {
+		toml string
+		ok   bool
+	}{
+		"fine":            {config("tech news", feed, header), true},
+		"padded category": {config(" tech ", feed, header), false},
+		"no scheme":       {config("tech", "//x.example/f", header), false},
+		"header twice":    {config("tech", feed, header+`, cookie = "b"`), false},
+	} {
+		path := filepath.Join(t.TempDir(), "c.toml")
+		if err := os.WriteFile(path, []byte(c.toml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadConfig(path); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
