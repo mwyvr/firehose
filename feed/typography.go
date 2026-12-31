@@ -53,6 +53,14 @@ func normalizeNode(n *html.Node, before *quoteState) {
 		n.Data = before.smarten(n.Data)
 		return
 	}
+	if n.Type == html.ElementNode && n.DataAtom == atom.Img {
+		// A quote after an image ends the open quotation, or starts one.
+		before.prev = 0
+		if before.double {
+			before.prev = '\uFFFC' // stands for the image
+		}
+		return
+	}
 	block := n.Type == html.ElementNode && !inlineElements[n.DataAtom]
 	if block {
 		*before = quoteState{}

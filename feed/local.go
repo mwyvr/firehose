@@ -8,6 +8,15 @@ import (
 	"github.com/mwyvr/firehose"
 )
 
+// statLocal looks up a local feed. Opening a pipe could wait forever.
+func statLocal(path string) (os.FileInfo, error) {
+	fi, err := os.Stat(path)
+	if err == nil && !fi.Mode().IsRegular() {
+		return nil, firehose.Errorf(firehose.EINVALID, "not a regular file")
+	}
+	return fi, err
+}
+
 // fetchLocal reads a local feed.
 func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 	res.feed = fd
@@ -17,7 +26,7 @@ func (f *Fetcher) fetchLocal(fd *firehose.Feed) (res result) {
 	}
 
 	path := firehose.LocalFeedPath(fd.URL)
-	fi, err := os.Stat(path)
+	fi, err := statLocal(path)
 	if err != nil {
 		return fail(err)
 	}

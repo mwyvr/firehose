@@ -263,7 +263,7 @@ func entryIDs(parsed *gofeed.Feed) []string {
 	titles := map[string]string{} // link -> title of the first entry with it
 	shared := map[string]bool{parsed.Link: true}
 	for _, entry := range parsed.Items {
-		if entry == nil || entry.GUID != "" {
+		if entry == nil || strings.TrimSpace(entry.GUID) != "" {
 			continue
 		}
 		if title, ok := titles[entry.Link]; !ok {
@@ -276,7 +276,7 @@ func entryIDs(parsed *gofeed.Feed) []string {
 	for i, entry := range parsed.Items {
 		switch {
 		case entry == nil:
-		case entry.GUID != "":
+		case strings.TrimSpace(entry.GUID) != "":
 			ids[i] = entry.GUID
 		case entry.Link == "" && entry.Title != "":
 			ids[i] = strings.TrimSpace(entry.Title + " " + rawDate(entry))
@@ -309,7 +309,11 @@ func leadImage(entry *gofeed.Item, clean, summary, base string) string {
 	}
 	candidates = append(candidates, firstImgSrc(summary))
 	for _, c := range candidates {
-		if u := absoluteLink(strings.TrimSpace(c), base); u != "" && relativeOr(u, "http", "https") {
+		c = strings.TrimSpace(c)
+		if strings.HasPrefix(c, "#") {
+			continue
+		}
+		if u := absoluteLink(c, base); u != "" && relativeOr(u, "http", "https") {
 			return u
 		}
 	}
@@ -318,7 +322,7 @@ func leadImage(entry *gofeed.Item, clean, summary, base string) string {
 
 func entryAuthor(entry *gofeed.Item) string {
 	if len(entry.Authors) > 0 && entry.Authors[0] != nil {
-		return entry.Authors[0].Name
+		return strings.TrimSpace(entry.Authors[0].Name)
 	}
 	return ""
 }

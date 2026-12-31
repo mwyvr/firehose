@@ -3,6 +3,7 @@ package feed
 import (
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/mmcdole/gofeed"
@@ -16,8 +17,11 @@ import (
 type jsonTranslator struct{ gofeed.DefaultJSONTranslator }
 
 func (t *jsonTranslator) Translate(feed any) (*gofeed.Feed, error) {
-	out, err := t.DefaultJSONTranslator.Translate(feed)
 	src, ok := feed.(*json.Feed)
+	if ok { // gofeed trips over a null
+		src.Items = slices.DeleteFunc(src.Items, func(it *json.Item) bool { return it == nil })
+	}
+	out, err := t.DefaultJSONTranslator.Translate(feed)
 	if err != nil || !ok || len(src.Items) != len(out.Items) {
 		return out, err
 	}

@@ -76,7 +76,7 @@ var updatePeriods = map[string]time.Duration{
 // (minutes) or the syndication module, or 0 if it does not say.
 func askedInterval(parsed *gofeed.Feed) time.Duration {
 	if mins, err := strconv.ParseInt(strings.TrimSpace(parsed.Custom[ttlKey]), 10, 32); err == nil && mins > 0 {
-		return min(time.Duration(mins)*time.Minute, maxWait)
+		return time.Duration(min(mins, int64(maxWait/time.Minute))) * time.Minute
 	}
 	sy := func(name string) string {
 		if e := parsed.Extensions["sy"][name]; len(e) > 0 {

@@ -201,8 +201,11 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 // probeLocal tests a local feed.
 func probeLocal(p *Probe, feedURL, tz string) (*Probe, error) {
 	path := firehose.LocalFeedPath(feedURL)
-	fi, err := os.Stat(path)
+	fi, err := statLocal(path)
 	if err != nil {
+		if firehose.ErrorCode(err) == firehose.EINVALID {
+			return p, err
+		}
 		code, reason := describe(err)
 		return p, firehose.Errorf(code, "%s (%v)", reason, err)
 	}

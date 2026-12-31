@@ -59,6 +59,10 @@
   redirects there. Such a feed may now fail; give it a working HTTPS address.
 - Fixed: changing a feed's settings no longer drops a stored story when the feed
   lists another with the same path on a different host.
+- Fixed: a local feed that is a pipe fails instead of hanging the run, and
+  `firehose test` survives a null entry in a JSON feed.
+- Fixed: blank IDs and authors in JSON feeds count as missing, `#` is no longer
+  taken as a story's image, and a quote right after an image faces the right way.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:
