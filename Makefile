@@ -115,7 +115,7 @@ edit: need-host
 
 # restart the service, run respecting politeness
 bump: need-host
-	ssh -t $(HOST) 'systemctl restart firehose.service \
+	ssh -t $(HOST) 'sudo systemctl restart firehose.service \
 		&& $(STATUS)'
 
 # bypass systemd and fetch every feed now, or one: make force FEED=part-of-its-url. Run as the cache owner so root never
