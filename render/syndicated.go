@@ -1,6 +1,7 @@
 package render
 
 import (
+	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -13,25 +14,32 @@ import (
 )
 
 // mergeSyndicated finds the copies of one story among the items kept so far, the keys
-// of copies, and leaves only the one whose feed comes first in the config.
-func mergeSyndicated(items []*firehose.Item, copies map[*firehose.Item][]*firehose.Item, feedOrder map[int64]int) {
+// of copies, and leaves only the one whose feed comes first in the config. Google News
+// comes last, as its links are only redirects.
+func mergeSyndicated(items []*firehose.Item, copies map[*firehose.Item][]*firehose.Item, meta map[int64]feedMeta, feedOrder map[int64]int) {
 	byTitle := map[string][]*firehose.Item{}
 	for _, it := range items { // not over the map, so that the result is stable
 		if _, ok := copies[it]; !ok {
 			continue
 		}
-		if title := strings.Join(wordsOf(it.Title, 0), " "); title != "" {
+		title, _ := splitPublisher(it)
+		if title := strings.Join(wordsOf(title, 0), " "); title != "" {
 			byTitle[title] = append(byTitle[title], it)
 		}
 	}
 	for _, same := range byTitle {
-		sort.SliceStable(same, func(i, j int) bool { return feedOrder[same[i].FeedID] < feedOrder[same[j].FeedID] })
+		sort.SliceStable(same, func(i, j int) bool {
+			if a, b := fromGoogleNews(same[i]), fromGoogleNews(same[j]); a != b {
+				return b
+			}
+			return feedOrder[same[i].FeedID] < feedOrder[same[j].FeedID]
+		})
 		for len(same) > 1 {
 			// Copies of a copy count, as they are found: story grows while it is read.
 			story, rest := same[:1:1], slices.Clone(same[1:])
 			for i := 0; i < len(story); i++ {
 				rest = slices.DeleteFunc(rest, func(it *firehose.Item) bool {
-					found := sameStory(story[i], it)
+					found := sameStory(story[i], it) || sameOnGoogleNews(story[i], it, meta)
 					if found {
 						story = append(story, it)
 					}
@@ -55,11 +63,46 @@ func sameStory(a, b *firehose.Item) bool {
 	if a.Published.Equal(b.Published) && a.Published.Second() != 0 && !a.Undated && !b.Undated {
 		return true
 	}
-	const repostedWithin = 48 * time.Hour
 	return a.FeedID != b.FeedID && a.Published.Sub(b.Published).Abs() < repostedWithin && sameOpening(a, b)
 }
 
+// fromGoogleNews reports whether an item is from a Google News search, which links to
+// other sites' stories through its own address.
+func fromGoogleNews(it *firehose.Item) bool {
+	u, err := url.Parse(it.URL)
+	return err == nil && strings.EqualFold(u.Host, "news.google.com")
+}
+
+// splitPublisher takes off the publisher that Google News adds to a title.
+func splitPublisher(it *firehose.Item) (title, publisher string) {
+	if i := strings.LastIndex(it.Title, " - "); i > 0 && fromGoogleNews(it) {
+		return it.Title[:i], it.Title[i+len(" - "):]
+	}
+	return it.Title, ""
+}
+
+// sameOnGoogleNews reports whether two items with the same title are copies of one
+// story, at least one of them from Google News. Its copies have no text and their own
+// time, so either the publisher must match or the title be too long for chance.
+func sameOnGoogleNews(a, b *firehose.Item, meta map[int64]feedMeta) bool {
+	if !fromGoogleNews(a) && !fromGoogleNews(b) || a.Published.Sub(b.Published).Abs() >= repostedWithin {
+		return false
+	}
+	publisher := func(it *firehose.Item) []string {
+		if fromGoogleNews(it) {
+			_, p := splitPublisher(it)
+			return wordsOf(p, 0)
+		}
+		return wordsOf(meta[it.FeedID].title, 0)
+	}
+	title, _ := splitPublisher(a)
+	return len(wordsOf(title, 0)) >= distinctTitle || slices.Equal(publisher(a), publisher(b))
+}
+
 const (
+	repostedWithin = 48 * time.Hour
+	distinctTitle  = 6 // words
+
 	openingWords  = 8 // that must match
 	minOpening    = 5 // of a shorter text
 	datelineWords = 6 // that one copy may have before them: "PRINCE GEORGE, B.C. -"

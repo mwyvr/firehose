@@ -136,7 +136,7 @@ func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[
 		})
 		copies[group[0]] = group[1:]
 	}
-	mergeSyndicated(items, copies, feedOrder)
+	mergeSyndicated(items, copies, meta, feedOrder)
 
 	alsoVia := map[*firehose.Item][]string{}
 	kept := items[:0]
@@ -151,6 +151,9 @@ func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[
 		})
 		seen := map[string]bool{"": true, meta[it.FeedID].title: true}
 		for _, o := range others {
+			if fromGoogleNews(o) {
+				continue // a search, not another paper
+			}
 			if t := meta[o.FeedID].title; !seen[t] {
 				seen[t] = true
 				alsoVia[it] = append(alsoVia[it], t)

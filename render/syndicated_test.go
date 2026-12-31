@@ -117,3 +117,36 @@ func TestDayHeadings(t *testing.T) {
 		t.Errorf("%d days", n)
 	}
 }
+
+func TestDedupeGoogleNews(t *testing.T) {
+	meta := map[int64]feedMeta{1: {title: "Search (Google News)"}, 2: {title: "Energeticcity"}, 3: {title: "City of Fernie"}}
+	order := map[int64]int{1: 0, 2: 1, 3: 2} // the search is first, but still gives way
+	at := time.Date(2026, 12, 31, 17, 8, 53, 0, time.UTC)
+	const long = "Fort St. John teenager has aspirations to be in medicine"
+	for _, x := range []struct {
+		name, google, title string
+		feedID              int64
+		after               time.Duration
+		want                int
+	}{
+		{"same paper", "Stories to Watch - Energeticcity", "Stories to Watch", 2, 2 * time.Minute, 1},
+		{"other paper, long title", long + " - The Spec", long, 2, 2 * time.Hour, 1},
+		{"other town, short title", "2026 Year in Review - City of Prince George", "2026 Year in Review", 3, 12 * time.Hour, 2},
+		{"days apart", long + " - Energeticcity", long, 2, 72 * time.Hour, 2},
+		{"other story", "Huskies return - Energeticcity", long, 2, 0, 2},
+	} {
+		google := &firehose.Item{FeedID: 1, URL: "https://news.google.com/rss/articles/x?oc=5", Title: x.google, Published: at.Add(x.after)}
+		paper := &firehose.Item{FeedID: x.feedID, URL: "https://paper.example/1", Title: x.title, Published: at}
+		kept, also := dedupeItems([]*firehose.Item{google, paper}, meta, order)
+		if len(kept) != x.want || len(kept) == 1 && kept[0] != paper {
+			t.Errorf("%s: kept %d", x.name, len(kept))
+		}
+		if len(also[paper]) != 0 {
+			t.Errorf("%s: also via %v", x.name, also[paper])
+		}
+	}
+	// The same words from a paper that writes its own name in titles are left alone.
+	if title, publisher := splitPublisher(&firehose.Item{URL: "https://paper.example/1", Title: "A - B"}); title != "A - B" || publisher != "" {
+		t.Errorf("%q, %q", title, publisher)
+	}
+}

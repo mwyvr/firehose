@@ -16,6 +16,7 @@
   title, source, time, and two lines of an excerpt.
 - `dedupe` also merges copies of a syndicated story that each paper publishes at its
   own address, and keeps the feed listed first in the config.
+- `dedupe` also drops a Google News copy of a story that another feed has.
 - A story dated in the future, as from a wrong time zone, takes the time it was
   first seen. A day ahead was allowed before.
 - "also via" names one feed and counts the rest; hover for all of them.
