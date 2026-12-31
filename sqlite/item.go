@@ -39,7 +39,7 @@ func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter)
 
 	q := `SELECT i.id, i.feed_id, i.guid, i.title, i.url, i.author,
 	             i.published, i.body_html, i.summary_html, i.lead_image,
-	             i.full_content, i.word_count, i.fetched_at,
+	             i.full_content, i.word_count, i.fetched_at, i.undated,
 	             f.categories
 	      FROM item i
 	      JOIN feed f ON f.id = i.feed_id`
@@ -118,22 +118,24 @@ func (s *ItemService) ReplaceItems(ctx context.Context, feedID int64, items []*f
 	return nil
 }
 
-// keepFirstSeen gives undated items the publish time already stored for them.
+// keepFirstSeen gives undated items the publish time already stored for them. So it
+// does when the date they had was in the future and has since come, or they would
+// head the river again.
 func keepFirstSeen(ctx context.Context, tx *sql.Tx, feedID int64, items []*firehose.Item) ([]*firehose.Item, error) {
 	out := make([]*firehose.Item, len(items))
 	for i, it := range items {
 		out[i] = it
-		if !it.Undated {
-			continue
-		}
 		var seen time.Time
+		var undated bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT published FROM item WHERE feed_id = ? AND guid = ?`, feedID, it.GUID).Scan(&seen)
+			`SELECT published, undated FROM item WHERE feed_id = ? AND guid = ?`, feedID, it.GUID).Scan(&seen, &undated)
 		switch err {
 		case nil:
-			kept := *it
-			kept.Published = seen
-			out[i] = &kept
+			if (it.Undated || undated) && seen.Before(it.Published) {
+				kept := *it
+				kept.Published, kept.Undated = seen, true
+				out[i] = &kept
+			}
 		case sql.ErrNoRows:
 		default:
 			return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: first seen %s: %v", it.GUID, err)
@@ -166,7 +168,7 @@ func upsertItems(ctx context.Context, tx *sql.Tx, items []*firehose.Item) error 
 		    full_content = excluded.full_content,
 		    word_count   = excluded.word_count,
 		    fetched_at   = excluded.fetched_at,
-		    undated      = excluded.undated`)
+		    undated      = excluded.undated OR (undated AND excluded.published > published)`)
 	if err != nil {
 		return firehose.Errorf(firehose.EINTERNAL, "sqlite: prepare upsert: %v", err)
 	}
@@ -241,7 +243,7 @@ func (s *ItemService) scanItem(rows *sql.Rows) (*firehose.Item, []string, error)
 	if err := rows.Scan(
 		&idStr, &it.FeedID, &it.GUID, &it.Title, &it.URL, &it.Author,
 		&published, &it.BodyHTML, &it.SummaryHTML, &it.LeadImage,
-		&fullContent, &it.WordCount, &fetchedAt,
+		&fullContent, &it.WordCount, &fetchedAt, &it.Undated,
 		&cats,
 	); err != nil {
 		return nil, nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: scan item: %v", err)

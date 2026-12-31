@@ -41,6 +41,15 @@ func TestSameStory(t *testing.T) {
 	}
 }
 
+func TestUndatedTimeIsNoEvidence(t *testing.T) {
+	at := time.Date(2026, 12, 31, 19, 45, 15, 0, time.UTC)
+	a := &firehose.Item{FeedID: 1, Title: "Public Notice", Published: at, Undated: true}
+	b := &firehose.Item{FeedID: 2, Title: "Public Notice", Published: at, Undated: true}
+	if sameStory(a, b) {
+		t.Error("merged for being fetched together")
+	}
+}
+
 func TestDedupeSyndicated(t *testing.T) {
 	meta := map[int64]feedMeta{1: {title: "Home"}, 2: {title: "Away"}, 3: {title: "Third"}}
 	order := map[int64]int{1: 0, 2: 1, 3: 2}

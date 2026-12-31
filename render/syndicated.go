@@ -51,7 +51,8 @@ func mergeSyndicated(items []*firehose.Item, copies map[*firehose.Item][]*fireho
 // title alone doesn't tell: every town has its "Council Highlights". Copies share their
 // time to the second, or else begin alike.
 func sameStory(a, b *firehose.Item) bool {
-	if a.Published.Equal(b.Published) && a.Published.Second() != 0 { // on the minute, it may be only a date
+	// On the minute, it may be only a date. Undated, it is when we fetched them.
+	if a.Published.Equal(b.Published) && a.Published.Second() != 0 && !a.Undated && !b.Undated {
 		return true
 	}
 	const repostedWithin = 48 * time.Hour

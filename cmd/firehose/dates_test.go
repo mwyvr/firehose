@@ -127,7 +127,7 @@ func TestFutureDatesCountAsNone(t *testing.T) {
 		return fmt.Sprintf(`<item><title>%[1]s</title><guid>%[1]s</guid><pubDate>%[2]s</pubDate></item>`,
 			guid, time.Now().UTC().Add(ahead).Format(time.RFC1123Z))
 	}
-	feed := entry("far", 5*365*24*time.Hour) + entry("near", 20*time.Hour)
+	feed := entry("far", 5*365*24*time.Hour) + entry("near", 5*time.Minute)
 	writeLocalFeed(t, dir, feed)
 	cfg := writeLocalConfig(t, dir, "")
 	runLocal(t, cfg)
@@ -136,7 +136,7 @@ func TestFutureDatesCountAsNone(t *testing.T) {
 	if d := time.Since(first); d < 0 || d > time.Minute {
 		t.Errorf("far: stored as %v, want the fetch time", first)
 	}
-	if at, _ := storedDate(t, dir, "near"); time.Until(at) < 19*time.Hour {
+	if at, _ := storedDate(t, dir, "near"); time.Until(at) < 3*time.Minute {
 		t.Errorf("near: stored as %v, want the feed's date", at)
 	}
 

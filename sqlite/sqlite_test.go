@@ -532,3 +532,40 @@ func TestSameTimeKeepsFeedOrder(t *testing.T) {
 		}
 	}
 }
+
+// A story dated hours ahead keeps its first-seen time, even once that date has come.
+func TestFutureDateThatHasCome(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	fs, is := sqlite.NewFeedService(db), sqlite.NewItemService(db)
+	if err := fs.SyncFeeds(ctx, []*firehose.Feed{{URL: "https://a.example/feed"}}); err != nil {
+		t.Fatal(err)
+	}
+	feed := feedAt(t, fs, "https://a.example/feed")
+	seen := time.Now().UTC().Truncate(time.Second).Add(-5 * time.Hour)
+	claimed := seen.Add(4 * time.Hour)
+	for i, step := range []struct {
+		published time.Time
+		undated   bool
+	}{
+		{seen, true}, {seen.Add(time.Hour), true}, // not come yet
+		{claimed, false}, {claimed, false}, // come
+	} {
+		story := func() []*firehose.Item {
+			return []*firehose.Item{{FeedID: feed.ID, GUID: "g", Title: "g", Published: step.published, Undated: step.undated, FetchedAt: step.published}}
+		}
+		if err := is.UpsertItems(ctx, story()); err != nil {
+			t.Fatal(err)
+		}
+		if err := is.ReplaceItems(ctx, feed.ID, story()); err != nil { // as after an upgrade
+			t.Fatal(err)
+		}
+		items, err := is.FindItems(ctx, firehose.ItemFilter{FeedID: feed.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) != 1 || !items[0].Published.Equal(seen) || !items[0].Undated {
+			t.Errorf("fetch %d: %+v, want %v", i+1, items[0], seen)
+		}
+	}
+}

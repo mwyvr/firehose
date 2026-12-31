@@ -263,13 +263,16 @@ func publishedTime(entry *gofeed.Item, now time.Time, loc *time.Location) (publi
 	return now, true
 }
 
-// usableDate is resolvePublished, with a date well ahead of now as DateNone.
+// maxAhead is how far a publisher's clock may be ahead of ours.
+const maxAhead = 10 * time.Minute
+
+// usableDate is resolvePublished, with a date in the future as DateNone.
 func usableDate(entry *gofeed.Item, now time.Time, loc *time.Location) (time.Time, string) {
 	// A year past 9999 (an offset can push 9999-12-31 there) cannot be read
-	// back from the cache, and one well ahead would head the river until then,
-	// so such dates count as no date. A day allows for clocks and time zones.
+	// back from the cache, and one ahead, as from a wrong time zone, would head the
+	// river until then, so such dates count as no date.
 	t, tier := resolvePublished(entry, loc)
-	if t.After(now.Add(24 * time.Hour)) {
+	if t.After(now.Add(maxAhead)) {
 		return time.Time{}, DateNone
 	}
 	return t, tier
