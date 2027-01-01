@@ -83,6 +83,12 @@
 - Fixed: JSON feeds larger than 4 KB were rejected as "not a feed".
 - Fixed: an RSS story without a link uses its `guid`, if that is a web address.
 - Fixed: formatting such as `<cite>` no longer shows in titles.
+- Fixed: `headers` of your own, such as `X-Api-Key`, no longer go to another site
+  after a redirect, as logins already didn't. `Accept`, `Accept-Language`, `Referer`,
+  and `User-Agent` still do.
+- Fixed: a feed that moved for good could miss its new address's stories until the
+  next one.
+- Fixed: `per_host_serial` covers redirects too.
 - The first run fetches every feed in full once.
 
 ## v0.3.0:

@@ -697,8 +697,8 @@ func TestRunLogsFetchFailures(t *testing.T) {
 	}
 }
 
-func TestCredentialHeadersStayOnSite(t *testing.T) {
-	headers := map[string]string{"authorization": "Bearer S", "Cookie": "s=S", "X-Plain": "1"}
+func TestPrivateHeadersStayOnSite(t *testing.T) {
+	headers := map[string]string{"authorization": "Bearer S", "Cookie": "s=S", "x-api-key": "K", "accept-language": "fr"}
 	for target, want := range map[string]bool{
 		"https://a.example/new":     true,
 		"https://cdn.a.example/new": true,
@@ -710,9 +710,12 @@ func TestCredentialHeadersStayOnSite(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := req.Header.Get("Authorization") != "" && req.Header.Get("Cookie") != ""
-		none := req.Header.Get("Authorization") == "" && req.Header.Get("Cookie") == ""
-		if (want && !got) || (!want && !none) || req.Header.Get("X-Plain") != "1" {
+		for _, name := range []string{"Authorization", "Cookie", "X-Api-Key"} {
+			if got := req.Header.Get(name) != ""; got != want {
+				t.Errorf("%s: %s sent: %v", target, name, got)
+			}
+		}
+		if req.Header.Get("Accept-Language") != "fr" {
 			t.Errorf("%s: headers %v", target, req.Header)
 		}
 	}
@@ -843,7 +846,7 @@ func TestQuotesAfterEllipsis(t *testing.T) {
 
 // net/http compares only the hosts when it passes a login on.
 func TestLoginStaysOnHTTPS(t *testing.T) {
-	headers := map[string]string{"Authorization": "Bearer S", "Cookie": "s=S", "X-Plain": "1"}
+	headers := map[string]string{"Authorization": "Bearer S", "Cookie": "s=S", "X-Api-Key": "K", "Accept-Language": "fr"}
 	for _, c := range []struct {
 		from, to string
 		want     bool
@@ -871,22 +874,23 @@ func TestLoginStaysOnHTTPS(t *testing.T) {
 			http.Redirect(w, r, srv.URL+"/next", http.StatusFound)
 			return
 		}
-		if r.Header.Get("Authorization") == "" {
+		if r.Header.Get("Authorization") == "" || r.Header.Get("X-Api-Key") == "" {
 			t.Error("the login didn't follow an HTTPS redirect")
 		}
 		http.Redirect(w, r, plain.URL+"/f", http.StatusMovedPermanently)
 	}))
 	defer srv.Close()
-	req, err := buildFeedRequest(context.Background(), firehose.FetchConfig{}, &firehose.Feed{URL: srv.URL + "/start", Headers: headers})
+	fd := &firehose.Feed{URL: srv.URL + "/start", Headers: headers}
+	req, err := buildFeedRequest(context.Background(), firehose.FetchConfig{}, fd)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, _, err := doFollow(srv.Client(), req)
+	resp, _, err := doFollow(srv.Client(), req, fd)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = resp.Body.Close()
-	if got.Get("Authorization") != "" || got.Get("Cookie") != "" || got.Get("X-Plain") != "1" {
+	if got.Get("Authorization") != "" || got.Get("Cookie") != "" || got.Get("X-Api-Key") != "" || got.Get("Accept-Language") != "fr" {
 		t.Errorf("sent over plain HTTP: %v", got)
 	}
 }

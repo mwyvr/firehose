@@ -76,6 +76,9 @@ func newHTTPClient(fetch firehose.FetchConfig) *http.Client {
 		// This, empty but not nil, is how HTTP/2 is turned off.
 		TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{},
 	}
+	if fetch.PerHostSerial {
+		tr.MaxConnsPerHost = 1 // lockHost covers only where a fetch starts, not redirects
+	}
 	return &http.Client{
 		Timeout:   fetch.Timeout.D(),
 		Transport: tr,

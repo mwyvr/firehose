@@ -47,7 +47,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 		return fail(firehose.Errorf(firehose.EINVALID, "unusable address"))
 	}
 
-	resp, redirect, err := doFollow(f.client, req)
+	resp, redirect, err := doFollow(f.client, req, fd)
 	if err != nil {
 		return fail(err)
 	}
@@ -61,6 +61,10 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 		// Nothing new. LastSuccess stays: it is the last fetch that brought items.
 		res.upd = unchanged(fd, now)
 		persistRedirect(&res.upd, fd, redirect.allPermanent, redirect.finalURL)
+		if redirect.allPermanent && redirect.finalURL != "" {
+			// The validators were the old address's: "nothing new" may be wrong here.
+			forgetValidators(&res.upd)
+		}
 		return res
 
 	case resp.StatusCode == http.StatusNotFound, resp.StatusCode == http.StatusGone:
@@ -204,10 +208,10 @@ func (f *Fetcher) lockHost(rawURL string) func() {
 	return mu.(*sync.Mutex).Unlock
 }
 
-// credentialHeaders are the ones net/http drops on a cross-site redirect.
-var credentialHeaders = map[string]bool{
-	"Authorization": true, "Cookie": true, "Cookie2": true,
-	"Proxy-Authorization": true, "Proxy-Authenticate": true, "Www-Authenticate": true,
+// sharedHeaders are the configured headers that may go to another site. Any other,
+// such as X-Api-Key, may hold a secret.
+var sharedHeaders = map[string]bool{
+	"Accept": true, "Accept-Language": true, "Referer": true, "User-Agent": true,
 }
 
 // sameSite reports whether to is on configured's host or a subdomain of it, and as
@@ -244,11 +248,11 @@ func buildFeedRequest(ctx context.Context, fetch firehose.FetchConfig, fd *fireh
 	if al := fetch.AcceptLanguage; al != "" {
 		req.Header.Set("Accept-Language", al)
 	}
-	// A remembered redirect may lead to another site. Credentials meant for the
+	// A remembered redirect may lead to another site. Headers meant for the
 	// configured one stay behind, as they do when the redirect is followed.
 	trusted := sameSite(fd.URL, req.URL)
 	for k, v := range fd.Headers {
-		if !trusted && credentialHeaders[http.CanonicalHeaderKey(k)] {
+		if !trusted && !sharedHeaders[http.CanonicalHeaderKey(k)] {
 			continue
 		}
 		req.Header.Set(k, v)
@@ -290,17 +294,19 @@ type redirectTrace struct {
 	hops         []redirectHop
 }
 
-// doFollow sends the request and records its redirects in trace.
-func doFollow(base *http.Client, req *http.Request) (*http.Response, redirectTrace, error) {
+// doFollow sends fd's request and records its redirects in trace.
+func doFollow(base *http.Client, req *http.Request, fd *firehose.Feed) (*http.Response, redirectTrace, error) {
 	trace := redirectTrace{allPermanent: true}
 	client := *base
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
 			return firehose.Errorf(firehose.EHTTP, "gave up after 10 redirects")
 		}
-		if insecure(via[0].URL, req.URL) { // net/http compares only the hosts
-			for h := range credentialHeaders {
-				req.Header.Del(h)
+		if !sameSite(fd.URL, req.URL) { // net/http knows only the usual login headers
+			for k := range fd.Headers {
+				if !sharedHeaders[http.CanonicalHeaderKey(k)] {
+					req.Header.Del(k)
+				}
 			}
 		}
 		switch req.Response.StatusCode {
@@ -408,6 +414,12 @@ func persistRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed, allPermanent b
 	}
 }
 
+// forgetValidators makes the next fetch a full one.
+func forgetValidators(upd *firehose.FeedUpdate) {
+	none := ""
+	upd.ETag, upd.LastModified = &none, &none
+}
+
 // forgetRedirect drops a remembered target that has gone, and the validators that
 // came from it. The next attempt goes to the configured URL.
 func forgetRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed) {
@@ -416,8 +428,7 @@ func forgetRedirect(upd *firehose.FeedUpdate, fd *firehose.Feed) {
 	}
 	none := ""
 	upd.CanonicalURL = &none
-	upd.ETag = &none
-	upd.LastModified = &none
+	forgetValidators(upd)
 }
 
 // backoff is the wait after n failures in a row.

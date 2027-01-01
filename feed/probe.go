@@ -96,7 +96,7 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 		return p, firehose.Errorf(firehose.EINVALID, "bad url %q", firehose.PublicURL(feedURL))
 	}
 
-	resp, trace, err := doFollow(newHTTPClient(fetch), req)
+	resp, trace, err := doFollow(newHTTPClient(fetch), req, fd)
 	for _, h := range trace.hops {
 		h.To = firehose.PublicURL(h.To)
 		p.Hops = append(p.Hops, ProbeHop(h))

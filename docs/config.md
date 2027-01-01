@@ -137,7 +137,7 @@ Only `url` is required.
 | `rewrite_host`    | `{ "wrong.example" = "right.example" }` | Corrects the host in links and GUIDs, subdomains included. |
 | `fetch_every`     | `"6h"`                        | Time between fetches, though a run up to 15 minutes early counts. By default, every run. |
 | `user_agent`      | `"Mozilla/5.0 ..."`           | Replaces firehose's own, for sites that block it. |
-| `headers`         | `{ "Accept-Language" = "fr" }` | Extra request headers. |
+| `headers`         | `{ "Accept-Language" = "fr" }` | Extra request headers. Any that may be private stay with the feed's own site after a redirect. |
 
 Text matching ignores case and finds words inside others: `"ads"` also drops
 "roads". Put spaces around a word, `" ads "`, to match only the whole word; that
