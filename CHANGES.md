@@ -1,6 +1,11 @@
 # CHANGE LOG
 
-# UNRELEASED
+## v0.4.0:
+
+**Upgrading**: run `firehose check` first; it rejects a few more bad configs. The
+first run migrates the cache and fetches every feed in full once.
+
+Features:
 
 - Atom feeds: `atom` publishes each page as a feed too, `index.xml` beside
   `index.html`, with titles, excerpts, or full stories. Set it overall, per page,
@@ -9,87 +14,98 @@
 - `max_items` limits how many stories one feed may have on a page, overall or per
   feed. No limit by default.
 - `display_window` works on a page too, and limits every feed on it.
-- `docs/config.md` describes every option. The example feed from
-  `firehose init` is regrouped.
 - Pages: a heading for each day, the source and time in the margin on wide screens,
   shorter lines, more space between stories, and a clearer menu. Phones show only the
   title, source, time, and two lines of an excerpt.
 - `dedupe` also merges copies of a syndicated story that each paper publishes at its
   own address, and keeps the feed listed first in the config.
 - `dedupe` also drops a Google News copy of a story that another feed has.
-- A story dated in the future, as from a wrong time zone, takes the time it was
-  first seen. A day ahead was allowed before.
 - "also via" names one feed and counts the rest; hover for all of them.
-- "The post ... appeared first on ..." and authors named "none" are removed.
-- `extras/ffind` searches the stored stories from the command line.
-- `docs/deploy.md`: running the server targets without a sudo password.
-- An option in the wrong section gets a warning that says where it belongs, and
-  `check` ends with the number of warnings.
-- Fixed: a keyword with spaces around it, such as `" ai "`, matches at the start
-  of a story too, and keywords of only spaces are ignored.
-- Fixed: `timezone` applies to every date without a zone, such as
-  `2026-12-20 15:04`. Stories already stored keep their dates.
-- Fixed: a full text of only a tracking pixel or script gives way to the
-  description, and trackers sized `1px` or `01` are removed.
-- Fixed: a story whose own link is unusable keeps the links and images in its
-  text. Addresses with a stray `%`, such as `/100%-off`, work, and `#` images are
-  removed.
 - The health page counts failing and moved feeds, lists them first, and shortens
   long addresses; hover for the full one.
-- Fixed: the health page says when a feed has no entries, even while its older
-  stories still show.
-- Fixed: a user name and password in a story's links or images are no longer
-  published.
-- Fixed: quotes after an interrupted sentence (`"I was--" he said`) and after a
-  hyphen (`non-"native"`) face the right way, and `'90s` gets an apostrophe.
-- Fixed: a story that feeds link to by both `http` and `https` shows once.
-- Fixed: `check` compares categories exactly as pages do, which matters for some
-  Greek and Turkish names.
-- Fixed: when a feed lists a story twice, a dated copy beats an undated one, and at
-  the same date the full text beats a teaser.
-- Fixed: images embedded as `data:` no longer show as broken or hide the
-  description, and blocks inside a figure no longer run together.
-- Code blocks holding links or images, or over 100 KB, are not highlighted.
-- Fixed: excerpts drop empty tables and paragraphs, and keep the words around an
-  image apart. Chinese and Japanese are shortened, counting each character.
-- Fixed: `firehose test` reports a date too far ahead as unusable, as a fetch does.
-- Fixed: stories from different local files with the same relative link no longer
-  merge.
-- Fixed: plain text in JSON feeds, and in Atom content marked as text, keeps its
-  line breaks and anything that looks like a tag, such as `<vector>`.
-- `check` rejects page names that differ only in case from each other or from a
-  file firehose writes, as `STYLE.CSS` does. A Mac treats them as one file.
-- Fixed: stories without a GUID that share a link or a title no longer hide each
-  other. Those with neither GUID nor link may show twice until the old copy expires.
-- Fixed: an excerpt of very deeply nested HTML can't swallow the rest of the page,
-  and a cut right after an ellipsis adds no second one.
-- Fixed: a run started during another waits instead of failing with "database is
-  locked".
-- `check` rejects `rewrite_host` hosts that differ only in case.
-- Fixed: stories with the same time, or no date, show in the order their feed lists
-  them, not in reverse. Those already stored stay as they are.
-- Fixed: a full text that `strip_selectors` empties gives way to the description,
-  with no empty "Read more".
-- Fixed: a feed's login is no longer sent over plain HTTP when its HTTPS address
-  redirects there. Such a feed may now fail; give it a working HTTPS address.
-- Fixed: changing a feed's settings no longer drops a stored story when the feed
-  lists another with the same path on a different host.
-- Fixed: a local feed that is a pipe fails instead of hanging the run, and
-  `firehose test` survives a null entry in a JSON feed.
-- Fixed: blank IDs and authors in JSON feeds count as missing, `#` is no longer
-  taken as a story's image, and a quote right after an image faces the right way.
-- `check` rejects categories with spaces around them, headers that differ only in
-  case, and feed addresses without `https:`. An unknown section gets one warning.
-- Fixed: JSON feeds larger than 4 KB were rejected as "not a feed".
-- Fixed: an RSS story without a link uses its `guid`, if that is a web address.
-- Fixed: formatting such as `<cite>` no longer shows in titles.
-- Fixed: `headers` of your own, such as `X-Api-Key`, no longer go to another site
+- `extras/ffind` searches the stored stories from the command line.
+- `docs/config.md` describes every option. The example feed from
+  `firehose init` is regrouped.
+- `docs/deploy.md`: running the server targets without a sudo password.
+
+Privacy:
+
+- `headers` of your own, such as `X-Api-Key`, no longer go to another site
   after a redirect, as logins already didn't. `Accept`, `Accept-Language`, `Referer`,
   and `User-Agent` still do.
-- Fixed: a feed that moved for good could miss its new address's stories until the
-  next one.
-- Fixed: `per_host_serial` covers redirects too.
-- The first run fetches every feed in full once.
+- A user name and password in a story's links or images are no longer
+  published.
+- A feed's login is no longer sent over plain HTTP when its HTTPS address
+  redirects there. Such a feed may now fail; give it a working HTTPS address.
+
+Stricter:
+
+- `check` rejects page names that differ only in case from each other or from a
+  file firehose writes, as `STYLE.CSS` does. A Mac treats them as one file.
+- `check` rejects `rewrite_host` hosts that differ only in case.
+- `check` rejects categories with spaces around them, headers that differ only in
+  case, and feed addresses without `https:`. An unknown section gets one warning.
+- An option in the wrong section gets a warning that says where it belongs, and
+  `check` ends with the number of warnings.
+- `check` compares categories exactly as pages do, which matters for some
+  Greek and Turkish names.
+
+Fetching:
+
+- JSON feeds larger than 4 KB are no longer rejected as "not a feed".
+- An RSS story without a link uses its `guid`, if that is a web address.
+- A story dated in the future, as from a wrong time zone, takes the time it was
+  first seen. A day ahead was allowed before.
+- `firehose test` reports a date too far ahead as unusable, as a fetch does.
+- `timezone` applies to every date without a zone, such as
+  `2026-12-20 15:04`. Stories already stored keep their dates.
+- A feed that moves for good no longer misses stories at its new address until the
+  next one is posted.
+- `per_host_serial` covers redirects too.
+- A run started during another waits instead of failing with "database is
+  locked".
+- Changing a feed's settings no longer drops a stored story when the feed
+  lists another with the same path on a different host.
+- When a feed lists a story twice, a dated copy beats an undated one, and at
+  the same date the full text beats a teaser.
+- Stories without a GUID that share a link or a title no longer hide each
+  other. Those with neither GUID nor link may show twice until the old copy expires.
+- Stories from different local files with the same relative link no longer
+  merge.
+- A local feed that is a pipe fails instead of hanging the run, and
+  `firehose test` survives a null entry in a JSON feed.
+- Blank IDs and authors in JSON feeds count as missing, `#` is no longer
+  taken as a story's image, and a quote right after an image faces the right way.
+
+Reading:
+
+- A keyword with spaces around it, such as `" ai "`, matches at the start
+  of a story too, and keywords of only spaces are ignored.
+- "The post ... appeared first on ..." and authors named "none" are removed.
+- A full text of only a tracking pixel or script gives way to the
+  description, and trackers sized `1px` or `01` are removed.
+- A full text that `strip_selectors` empties gives way to the description,
+  with no empty "Read more".
+- A story whose own link is unusable keeps the links and images in its
+  text. Addresses with a stray `%`, such as `/100%-off`, work, and `#` images are
+  removed.
+- Images embedded as `data:` no longer show as broken or hide the
+  description, and blocks inside a figure no longer run together.
+- Plain text in JSON feeds, and in Atom content marked as text, keeps its
+  line breaks and anything that looks like a tag, such as `<vector>`.
+- Quotes after an interrupted sentence (`"I was--" he said`) and after a
+  hyphen (`non-"native"`) face the right way, and `'90s` gets an apostrophe.
+- Formatting such as `<cite>` no longer shows in titles.
+- Excerpts drop empty tables and paragraphs, and keep the words around an
+  image apart. Chinese and Japanese are shortened, counting each character.
+- An excerpt of very deeply nested HTML can't swallow the rest of the page,
+  and a cut right after an ellipsis adds no second one.
+- Code blocks holding links or images, or over 100 KB, are not highlighted.
+- A story that feeds link to by both `http` and `https` shows once.
+- Stories with the same time, or no date, show in the order their feed lists
+  them, not in reverse. Those already stored stay as they are.
+- The health page says when a feed has no entries, even while its older
+  stories still show.
 
 ## v0.3.0:
 
