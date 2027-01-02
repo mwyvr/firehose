@@ -125,6 +125,8 @@ kinder to their authors. Turning `atom` off does not delete feeds already writte
 Not a lot planned. Possibly:
 
 - OPML import (`firehose export` already writes OPML)
+- Feeds from other JSON or XML sources, by naming the fields that hold the title,
+  link, date, and text.
 - _Maybe_ user-definable templates and CSS overrides.
 
 ## License
