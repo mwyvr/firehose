@@ -21,6 +21,9 @@ import (
 func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, now time.Time, strip []cascadia.SelectorGroup) ([]*firehose.Item, map[skip]int) {
 	loc := feedLocation(fd.Timezone)
 	cutoff := now.Add(-f.cfg.Settings.CacheRetention.D())
+	if fd.CurrentOnly {
+		cutoff = time.Time{}
+	}
 	items := make([]*firehose.Item, 0, len(parsed.Items))
 	byGUID := make(map[string]int, len(parsed.Items))
 	budget := highlightBudget
@@ -35,6 +38,9 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 			skipped[why]++
 			continue
 		}
+		if fd.CurrentOnly {
+			item.GUID = stateID(item, byGUID)
+		}
 		if i, dup := byGUID[item.GUID]; dup {
 			if betterCopy(item, items[i]) {
 				items[i] = item
@@ -45,6 +51,18 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 		items = append(items, item)
 	}
 	return items, skipped
+}
+
+// stateID identifies an entry of a current_only feed by its link and title. Such
+// feeds may give every entry a new GUID each time, or several the same one.
+func stateID(item *firehose.Item, taken map[string]int) string {
+	id := strings.TrimSpace(item.URL + " " + item.Title)
+	for n, base := 2, id; ; n++ {
+		if _, ok := taken[id]; !ok {
+			return id
+		}
+		id = fmt.Sprintf("%s #%d", base, n)
+	}
 }
 
 // betterCopy reports whether a should replace b, a copy of the same entry: a real

@@ -28,6 +28,7 @@ func TestSettingsKey(t *testing.T) {
 		"strip_selectors": {StripSelectors: []string{"x"}},
 		"rewrite_host":    {RewriteHost: map[string]string{"a": "b"}},
 		"timezone":        {Timezone: "America/Edmonton"},
+		"current_only":    {CurrentOnly: true},
 	}
 	seen := map[string]string{base: "none"}
 	for name, fd := range replaces {

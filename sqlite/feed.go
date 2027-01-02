@@ -135,23 +135,23 @@ func (s *FeedService) SyncFeeds(ctx context.Context, feeds []*firehose.Feed) err
 			// the stored title is the feed's own.
 			if f.Title != "" {
 				if _, err := tx.ExecContext(ctx,
-					`UPDATE feed SET title = ?, categories = ? WHERE url = ?`,
-					f.Title, cats, f.URL,
+					`UPDATE feed SET title = ?, categories = ?, current_only = ? WHERE url = ?`,
+					f.Title, cats, f.CurrentOnly, f.URL,
 				); err != nil {
 					return firehose.Errorf(firehose.EINTERNAL, "sqlite: update feed %s: %v", firehose.PublicURL(f.URL), err)
 				}
 			} else {
 				if _, err := tx.ExecContext(ctx,
-					`UPDATE feed SET categories = ? WHERE url = ?`,
-					cats, f.URL,
+					`UPDATE feed SET categories = ?, current_only = ? WHERE url = ?`,
+					cats, f.CurrentOnly, f.URL,
 				); err != nil {
 					return firehose.Errorf(firehose.EINTERNAL, "sqlite: update feed %s: %v", firehose.PublicURL(f.URL), err)
 				}
 			}
 		} else {
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO feed (url, title, categories) VALUES (?, ?, ?)`,
-				f.URL, f.Title, cats,
+				`INSERT INTO feed (url, title, categories, current_only) VALUES (?, ?, ?, ?)`,
+				f.URL, f.Title, cats, f.CurrentOnly,
 			); err != nil {
 				return firehose.Errorf(firehose.EINTERNAL, "sqlite: insert feed %s: %v", firehose.PublicURL(f.URL), err)
 			}

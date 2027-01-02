@@ -29,7 +29,7 @@ func (s *ItemService) FindItems(ctx context.Context, filter firehose.ItemFilter)
 		args  []any
 	)
 	if !filter.Since.IsZero() {
-		where = append(where, "i.published >= ?")
+		where = append(where, "(i.published >= ? OR f.current_only)")
 		args = append(args, filter.Since.UTC())
 	}
 	if filter.FeedID != 0 {
@@ -120,8 +120,13 @@ func (s *ItemService) ReplaceItems(ctx context.Context, feedID int64, items []*f
 
 // keepFirstSeen gives undated items the publish time already stored for them. So it
 // does when the date they had was in the future and has since come, or they would
-// head the river again.
+// head the river again. In a current_only feed every item keeps its first time.
 func keepFirstSeen(ctx context.Context, tx *sql.Tx, feedID int64, items []*firehose.Item) ([]*firehose.Item, error) {
+	var current bool
+	if err := tx.QueryRowContext(ctx,
+		`SELECT current_only FROM feed WHERE id = ?`, feedID).Scan(&current); err != nil && err != sql.ErrNoRows {
+		return nil, firehose.Errorf(firehose.EINTERNAL, "sqlite: read feed %d: %v", feedID, err)
+	}
 	out := make([]*firehose.Item, len(items))
 	for i, it := range items {
 		out[i] = it
@@ -131,9 +136,9 @@ func keepFirstSeen(ctx context.Context, tx *sql.Tx, feedID int64, items []*fireh
 			`SELECT published, undated FROM item WHERE feed_id = ? AND guid = ?`, feedID, it.GUID).Scan(&seen, &undated)
 		switch err {
 		case nil:
-			if (it.Undated || undated) && seen.Before(it.Published) {
+			if (current || it.Undated || undated) && seen.Before(it.Published) {
 				kept := *it
-				kept.Published, kept.Undated = seen, true
+				kept.Published, kept.Undated = seen, it.Undated || undated
 				out[i] = &kept
 			}
 		case sql.ErrNoRows:
@@ -221,7 +226,8 @@ func (s *ItemService) PurgeExpired(ctx context.Context, olderThan time.Time) (in
 	// would come back as new.
 	res, err := s.db.ExecContext(ctx,
 		`DELETE FROM item WHERE published < ? AND (undated = 0 OR
-		     fetched_at < (SELECT last_success FROM feed WHERE feed.id = item.feed_id))`,
+		     fetched_at < (SELECT last_success FROM feed WHERE feed.id = item.feed_id))
+		     AND feed_id NOT IN (SELECT id FROM feed WHERE current_only)`,
 		olderThan.UTC())
 	if err != nil {
 		return 0, firehose.Errorf(firehose.EINTERNAL, "sqlite: purge: %v", err)

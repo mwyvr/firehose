@@ -151,22 +151,28 @@ func (t *trackedReader) Read(p []byte) (int, error) {
 
 // accept fills res from a parsed document: its items, a successful update, and
 // whether the items replace what is stored. A document without entries is no
-// basis for replacing anything, so the full fetch stays due.
+// basis for replacing anything, so the full fetch stays due; with current_only, it
+// says that nothing is going on.
 func (f *Fetcher) accept(res *result, parsed *gofeed.Feed, base string, now time.Time, strip []cascadia.SelectorGroup) {
 	fd := res.feed
 	// base ends up in published links, so it must not carry credentials.
 	items, skipped := f.convert(fd, firehose.PublicURL(base), parsed, now, strip)
 	res.items = items
-	res.upd = success(now, len(items) > 0)
+	res.upd = success(now, len(items) > 0 || fd.CurrentOnly)
 	asked := askedInterval(parsed)
 	res.upd.AskedInterval = &asked
-	if len(items) == 0 {
+	if len(items) == 0 && (len(parsed.Items) > 0 || !fd.CurrentOnly) {
 		note := nothingKept(len(parsed.Items), skipped)
 		res.upd.LastError = &note
 	}
 	key := f.settingsKey(fd)
 	changed := key != fd.SettingsKey
 	persistSelfTitle(&res.upd, fd, parsed, changed)
+	if fd.CurrentOnly {
+		res.upd.SettingsKey = &key
+		res.replace = true
+		return
+	}
 	if changed && len(parsed.Items) > 0 {
 		res.upd.SettingsKey = &key
 		if res.replace = replacesItems(fd.SettingsKey, key); res.replace {

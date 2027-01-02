@@ -21,6 +21,10 @@ type Feed struct {
 	// only on the ALL river.
 	Categories []string
 
+	// CurrentOnly keeps only the items its latest document lists, for feeds of a
+	// state, such as power outages.
+	CurrentOnly bool
+
 	// From the config. Those marked "config" are not stored in the cache, so each run
 	// adds them again.
 	Exclude        []string          // config

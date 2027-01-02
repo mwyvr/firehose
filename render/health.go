@@ -94,7 +94,7 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 			newest[st.FeedID] = st.Published
 		}
 		cached[st.FeedID]++
-		if !st.Published.Before(now.Add(-r.cfg.WindowFor(byID[st.FeedID]))) {
+		if conf := byID[st.FeedID]; conf.CurrentOnly || !st.Published.Before(now.Add(-r.cfg.WindowFor(conf))) {
 			shown[st.FeedID]++
 		}
 	}
@@ -128,6 +128,8 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		}
 		switch {
 		case row.Erroring || row.Reason == feed.NoEntries: // keep the reason
+		case byID[f.ID].CurrentOnly && row.Shown == 0 && row.Reason == "":
+			row.Reason = "nothing listed now"
 		case row.Shown > 0 || f.LastFetched.IsZero():
 			row.Reason = ""
 		case row.Reason == "" || row.Cached > 0:
@@ -137,7 +139,7 @@ func (r *Renderer) renderHealth(ctx context.Context, out *firehose.Output, nav [
 		if row.Title == "" {
 			row.Title = row.URL
 		}
-		if !row.Erroring && !f.LastSuccess.IsZero() && now.Sub(newest[f.ID]) > quietAfter {
+		if !row.Erroring && !byID[f.ID].CurrentOnly && !f.LastSuccess.IsZero() && now.Sub(newest[f.ID]) > quietAfter {
 			row.Quiet = true
 		}
 		switch row.urgency() {

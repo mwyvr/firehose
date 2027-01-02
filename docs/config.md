@@ -126,6 +126,7 @@ Only `url` is required.
 | `body`            | `"excerpt"`                   | `title`, `excerpt`, `full`, or `excerpt+expand`. |
 | `excerpt_image`   | `"lead"`                      | `lead` shows the first image with an excerpt; `none` doesn't. |
 | `display_window`  | `"720h"`                      | How long its stories show. At most `cache_retention`. |
+| `current_only`    | `true`                        | Shows only what the feed lists now, whatever its age. See below. |
 | `max_items`       | `5`                           | Most stories it may have on a page, and in that page's Atom feed. 0 is no limit. |
 | `atom`            | `"excerpt"`                   | What the Atom feeds carry of it: `none`, `title`, `excerpt`, or `full`. Only pages that have an Atom feed. |
 | `exclude`         | `["sponsored"]`               | Drops stories with any of these in the title or text. |
@@ -142,6 +143,26 @@ Only `url` is required.
 Text matching ignores case and finds words inside others: `"ads"` also drops
 "roads". Put spaces around a word, `" ads "`, to match only the whole word; that
 misses it before punctuation, as in "ads,". Excludes win over includes.
+
+### Feeds of what is going on now
+
+Some feeds aren't news but a state: power outages, road closures, warnings in effect.
+An entry that leaves the feed is over. With `current_only`, it leaves the page too.
+
+```toml
+[[feed]]
+url          = "https://www.bchydro.com/rss/outages/northern.xml"
+title        = "BC Hydro outages: North"
+categories   = ["alerts"]
+current_only = true
+```
+
+- `display_window` and `cache_retention` don't apply: a road closed for months still
+  shows.
+- An entry keeps the time it was first seen, even if the feed gives it a new one each
+  time. It is known by its link and title; if either changes, it is a new entry.
+- Its entries aren't merged as duplicates.
+- While the feed can't be fetched, its last entries stay. The health page says so.
 
 ### Keeping a feed to your region
 

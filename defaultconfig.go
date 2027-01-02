@@ -140,6 +140,7 @@ categories = ["example"]               # the sections it appears in; may be seve
 # body            = "excerpt+expand"   # title | excerpt | full | excerpt+expand
 # excerpt_image   = "lead"             # lead | none
 # display_window  = "720h"             # for a slow feed; at most cache_retention
+# current_only    = true               # a list of what is going on, such as power outages: show only what it lists now
 # max_items       = 5                  # most of its stories on a page; 0 = no limit
 # atom            = "excerpt"          # none | title | excerpt | full; none leaves it out
 

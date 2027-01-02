@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -119,6 +120,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 	confByURL := f.cfg.FeedConfByURL()
 	for _, fd := range due {
 		if fc, ok := confByURL[fd.URL]; ok {
+			fd.CurrentOnly = fc.CurrentOnly
 			fd.Exclude = fc.Exclude
 			fd.Include = fc.Include
 			fd.StripSelectors = fc.StripSelectors
@@ -189,6 +191,9 @@ func (f *Fetcher) Run(ctx context.Context) error {
 }
 
 func (f *Fetcher) writeItems(ctx context.Context, res result) error {
+	if res.replace && (res.feed.CurrentOnly || strings.HasSuffix(res.feed.SettingsKey, currentOnlyKey)) {
+		return f.items.ReplaceItems(ctx, res.feed.ID, res.items)
+	}
 	if res.replace {
 		kept, err := f.unlistedItems(ctx, res)
 		if err != nil {

@@ -40,6 +40,9 @@ import (
 // 17: WordPress credits, authors named "none".
 const pipelineVersion = 17
 
+// currentOnlyKey ends the key of a current_only feed, whose items have IDs of their own.
+const currentOnlyKey = "+current"
+
 // settingsKey identifies the settings that shape fd's stored items. The part
 // before the slash only calls for a full fetch; a change after it also means
 // the stored items are replaced.
@@ -62,7 +65,11 @@ func (f *Fetcher) settingsKey(fd *firehose.Feed) string {
 	selfTitled := fd.Title == "" // no title in config: use the feed's own
 	// A longer retention may admit entries skipped before.
 	retention := f.cfg.Settings.CacheRetention.D()
-	return fmt.Sprintf("%d,%t,%s/%x", pipelineVersion, selfTitled, retention, sha256.Sum256(b))
+	key := fmt.Sprintf("%d,%t,%s/%x", pipelineVersion, selfTitled, retention, sha256.Sum256(b))
+	if fd.CurrentOnly {
+		key += currentOnlyKey
+	}
+	return key
 }
 
 // replacesItems reports whether going from one key to another invalidates the

@@ -2,6 +2,7 @@ package render
 
 import (
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,7 +14,7 @@ import (
 // Stories are the same if their links are, ignoring click tracking. Where one feed
 // links several entries to a page, the entry must match too. Copies of a syndicated
 // story, which each have their own link, are found by sameStory. Stories without a
-// link are never merged.
+// link are never merged, nor those of current_only feeds, which may share one.
 
 // trackerParams are query parameters that track the click. utm_* counts too.
 var trackerParams = map[string]bool{
@@ -109,12 +110,11 @@ func sharedPages(items []*firehose.Item) map[string]bool {
 // feed comes first. It also returns the titles of the other feeds that carried each
 // story. It reuses the items slice.
 func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[int64]int) ([]*firehose.Item, map[*firehose.Item][]string) {
-	shared := sharedPages(items)
+	merges := func(it *firehose.Item) bool { return it.URL != "" && !meta[it.FeedID].conf.CurrentOnly }
+	stories := slices.DeleteFunc(slices.Clone(items), func(it *firehose.Item) bool { return !merges(it) })
+	shared := sharedPages(stories)
 	groups := map[string][]*firehose.Item{}
-	for _, it := range items {
-		if it.URL == "" {
-			continue
-		}
+	for _, it := range stories {
 		key := pageOf(it)
 		if shared[key] {
 			key += "\n" + entryOnPage(it)
@@ -142,7 +142,7 @@ func dedupeItems(items []*firehose.Item, meta map[int64]feedMeta, feedOrder map[
 	kept := items[:0]
 	for _, it := range items {
 		others, keep := copies[it]
-		if it.URL != "" && !keep {
+		if merges(it) && !keep {
 			continue
 		}
 		kept = append(kept, it)

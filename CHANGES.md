@@ -1,5 +1,10 @@
 # CHANGE LOG
 
+# UNRELEASED
+
+- `current_only` on a feed shows only what it lists now, for feeds of a state, such
+  as power outages.
+
 ## v0.4.0:
 
 **Upgrading**: run `firehose check` first; it rejects a few more bad configs. The

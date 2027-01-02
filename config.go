@@ -114,6 +114,7 @@ type FeedConf struct {
 	ExcerptImage   ExcerptImage      `toml:"excerpt_image"`
 	Atom           AtomScope         `toml:"atom"`
 	MaxItems       *int              `toml:"max_items"`
+	CurrentOnly    bool              `toml:"current_only"` // show what the feed lists now, whatever its age
 	Exclude        []string          `toml:"exclude"`
 	Include        []string          `toml:"include"`
 	StripSelectors []string          `toml:"strip_selectors"`
@@ -337,6 +338,7 @@ func (c *Config) ToFeeds() []*Feed {
 			Exclude:        fc.Exclude,
 			Include:        fc.Include,
 			StripSelectors: fc.StripSelectors,
+			CurrentOnly:    fc.CurrentOnly,
 			UserAgent:      fc.UserAgent,
 			Headers:        fc.Headers,
 		})

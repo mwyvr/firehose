@@ -569,3 +569,42 @@ func TestFutureDateThatHasCome(t *testing.T) {
 		}
 	}
 }
+
+func TestCurrentOnlyKeepsFirstTimeAndAge(t *testing.T) {
+	ctx, db := context.Background(), newTestDB(t)
+	feeds, items := sqlite.NewFeedService(db), sqlite.NewItemService(db)
+	conf := &firehose.Feed{URL: "https://x.example/feed", CurrentOnly: true}
+	if err := feeds.SyncFeeds(ctx, []*firehose.Feed{conf}); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := feeds.FindFeeds(ctx, firehose.FeedFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, now := stored[0].ID, time.Now().UTC().Truncate(time.Second)
+	first := now.Add(-90 * 24 * time.Hour)
+	for _, at := range []time.Time{first, now} {
+		if err := items.ReplaceItems(ctx, id, []*firehose.Item{{FeedID: id, GUID: "a", Title: "a", Published: at, FetchedAt: now}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := items.PurgeExpired(ctx, now.Add(-30*24*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recent := firehose.ItemFilter{Since: now.Add(-24 * time.Hour)}
+	got, err := items.FindItems(ctx, recent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !got[0].Published.Equal(first) || got[0].Undated {
+		t.Fatalf("got %+v", got)
+	}
+
+	conf.CurrentOnly = false
+	if err := feeds.SyncFeeds(ctx, []*firehose.Feed{conf}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = items.FindItems(ctx, recent); len(got) != 0 {
+		t.Error("turned off: still shown whatever its age")
+	}
+}

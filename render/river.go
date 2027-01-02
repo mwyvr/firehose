@@ -195,10 +195,12 @@ func anchorID(feedURL string, it *firehose.Item) string {
 }
 
 // inWindow drops the items that are too old for their feed's window on this page.
+// What a current_only feed lists is never too old.
 func (r *Renderer) inWindow(now time.Time, out *firehose.Output, items []*firehose.Item, meta map[int64]feedMeta) []*firehose.Item {
 	kept := items[:0]
 	for _, it := range items {
-		if !it.Published.Before(now.Add(-r.cfg.WindowOn(out, meta[it.FeedID].conf))) {
+		conf := meta[it.FeedID].conf
+		if conf.CurrentOnly || !it.Published.Before(now.Add(-r.cfg.WindowOn(out, conf))) {
 			kept = append(kept, it)
 		}
 	}
