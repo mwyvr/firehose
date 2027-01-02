@@ -34,6 +34,7 @@ type Feed struct {
 	ExcludeURL     []string          // config
 	Include        []string          // config
 	StripSelectors []string          // config
+	Fields         *Fields           // config: for JSON that isn't a feed
 
 	// Config, for sites that refuse the usual request.
 	UserAgent string

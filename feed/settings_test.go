@@ -29,6 +29,7 @@ func TestSettingsKey(t *testing.T) {
 		"rewrite_host":    {RewriteHost: map[string]string{"a": "b"}},
 		"timezone":        {Timezone: "America/Edmonton"},
 		"current_only":    {CurrentOnly: true},
+		"fields":          {Fields: &firehose.Fields{Title: firehose.FieldPattern{"x"}}},
 	}
 	seen := map[string]string{base: "none"}
 	for name, fd := range replaces {

@@ -368,3 +368,33 @@ func TestEveryOptionIsDocumented(t *testing.T) {
 		}
 	}
 }
+
+func TestFieldsConfig(t *testing.T) {
+	load := func(fields string) (*Config, error) {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		text := "[settings]\noutput_dir = \"/tmp/x\"\ncache_db = \"/tmp/x.db\"\n[[output]]\nname = \"all\"\nfile = \"index.html\"\n" +
+			"[[feed]]\nurl = \"https://x.example/a\"\n[feed.fields]\n" + fields + "\n[[feed]]\nurl = \"https://x.example/b\"\n"
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return LoadConfig(path)
+	}
+	cfg, err := load("items = \"events\"\ntitle = \"{a.b} x\"\nlink = [\"u\", \"https://x.example/{id}\"]")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := cfg.Feeds[0].Fields; f == nil || f.Items != "events" || len(f.Title) != 1 || len(f.Link) != 2 || len(cfg.Warnings) > 0 {
+		t.Errorf("got %+v, warnings %v", f, cfg.Warnings)
+	}
+	if cfg.Feeds[1].Fields != nil {
+		t.Error("the next feed has fields too")
+	}
+	if cfg, err := load("title = \"a\"\ntilte = \"b\""); err != nil || len(cfg.Warnings) != 1 {
+		t.Errorf("a misspelled field: %v", err)
+	}
+	for _, bad := range []string{"items = \"events\"", "title = \"{a\"", "title = \"\"", "title = 3", "title = [\"a\", 3]"} {
+		if _, err := load(bad); err == nil {
+			t.Errorf("%s: no error", bad)
+		}
+	}
+}

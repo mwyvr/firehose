@@ -32,13 +32,15 @@ func runTest(ctx context.Context, configPath string, args []string) error {
 	feedURL := fs.Arg(0)
 
 	fetchCfg := firehose.DefaultFetchConfig()
+	var fields *firehose.Fields
 	if cfg, err := firehose.LoadConfig(configPath); err == nil {
 		fetchCfg = cfg.Fetch
+		fields = cfg.FeedConfByURL()[feedURL].Fields
 	} else {
 		fmt.Fprintf(os.Stderr, "note: config not loaded (%v); using built-in fetch defaults\n", err)
 	}
 
-	preq := feed.ProbeRequest{URL: feedURL, UserAgent: *ua, Headers: hdrs.m, Timezone: *tz}
+	preq := feed.ProbeRequest{URL: feedURL, UserAgent: *ua, Headers: hdrs.m, Timezone: *tz, Fields: fields}
 	effectiveUA := fetchCfg.UserAgent
 	if *ua != "" {
 		effectiveUA = *ua

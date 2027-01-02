@@ -71,6 +71,7 @@ type ProbeRequest struct {
 	UserAgent string // "" sends the usual one
 	Headers   map[string]string
 	Timezone  string // for dates without a zone; UTC if nil
+	Fields    *firehose.Fields
 }
 
 // RunProbe fetches one feed as a run would, but without the cache. It always
@@ -86,7 +87,7 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 	p.Timezone = feedLocation(preq.Timezone).String()
 
 	if firehose.IsLocalFeed(feedURL) {
-		return probeLocal(p, feedURL, preq.Timezone)
+		return probeLocal(p, feedURL, preq)
 	}
 
 	fd := &firehose.Feed{URL: feedURL, UserAgent: preq.UserAgent, Headers: preq.Headers}
@@ -131,7 +132,7 @@ func RunProbe(ctx context.Context, fetch firehose.FetchConfig, preq ProbeRequest
 		return p, httpError(resp)
 	}
 
-	return analyzeProbeBody(p, body, p.FinalURL, preq.Timezone)
+	return analyzeProbeBody(p, body, p.FinalURL, preq)
 }
 
 func snippet(body []byte) string {
@@ -147,9 +148,9 @@ func snippet(body []byte) string {
 }
 
 // analyzeProbeBody fills in what the document itself tells.
-func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error) {
-	loc := feedLocation(tz)
-	parsed, err := parseFeed(bytes.NewReader(body))
+func analyzeProbeBody(p *Probe, body []byte, feedURL string, preq ProbeRequest) (*Probe, error) {
+	loc := feedLocation(preq.Timezone)
+	parsed, err := parseDocument(bytes.NewReader(body), preq.Fields)
 	if err != nil {
 		p.BodySnippet = snippet(body)
 		return p, parseError(err, int64(len(body)), p.ContentType)
@@ -200,7 +201,7 @@ func analyzeProbeBody(p *Probe, body []byte, feedURL, tz string) (*Probe, error)
 }
 
 // probeLocal tests a local feed.
-func probeLocal(p *Probe, feedURL, tz string) (*Probe, error) {
+func probeLocal(p *Probe, feedURL string, preq ProbeRequest) (*Probe, error) {
 	path := firehose.LocalFeedPath(feedURL)
 	fi, err := statLocal(path)
 	if err != nil {
@@ -223,5 +224,5 @@ func probeLocal(p *Probe, feedURL, tz string) (*Probe, error) {
 		return p, firehose.Errorf(firehose.EINTERNAL, "read: %v", err)
 	}
 	p.BodyBytes = len(body)
-	return analyzeProbeBody(p, body, feedURL, tz)
+	return analyzeProbeBody(p, body, feedURL, preq)
 }

@@ -124,6 +124,9 @@ type FeedConf struct {
 	Timezone       string            `toml:"timezone"`       // of dates that come without a zone
 	ExcludeURL     []string          `toml:"exclude_url"`    // drop stories whose link contains one of these
 
+	// Fields is for JSON that isn't a feed.
+	Fields *Fields `toml:"fields"`
+
 	// For sites that refuse firehose's usual request.
 	UserAgent string            `toml:"user_agent"`
 	Headers   map[string]string `toml:"headers"`
@@ -339,6 +342,7 @@ func (c *Config) ToFeeds() []*Feed {
 			Include:        fc.Include,
 			StripSelectors: fc.StripSelectors,
 			CurrentOnly:    fc.CurrentOnly,
+			Fields:         fc.Fields,
 			UserAgent:      fc.UserAgent,
 			Headers:        fc.Headers,
 		})

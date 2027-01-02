@@ -74,7 +74,7 @@ func TestUnusableItemLinkKeepsBody(t *testing.T) {
 			t.Errorf("%s: lead %q, body %s", c.link, got.LeadImage, got.BodyHTML)
 		}
 		p := &Probe{}
-		if _, err := analyzeProbeBody(p, []byte(`<rss version="2.0"><channel>`+entry+`</channel></rss>`), "https://x.example/f", ""); err != nil {
+		if _, err := analyzeProbeBody(p, []byte(`<rss version="2.0"><channel>`+entry+`</channel></rss>`), "https://x.example/f", ProbeRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		if p.First.Link != got.URL || p.First.LeadImage != got.LeadImage {
@@ -115,7 +115,7 @@ func TestProbeRelativeItemLink(t *testing.T) {
 	body := `<rss version="2.0"><channel><title>T</title><item><title>One</title><link>/posts/one</link>
 <description>&lt;img src="pic.png"&gt;</description></item></channel></rss>`
 	p := &Probe{}
-	if _, err := analyzeProbeBody(p, []byte(body), "https://feed.example/feed.xml", ""); err != nil {
+	if _, err := analyzeProbeBody(p, []byte(body), "https://feed.example/feed.xml", ProbeRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	if p.First.Link != "https://feed.example/posts/one" || p.First.LeadImage != "https://feed.example/posts/pic.png" {
@@ -131,7 +131,7 @@ func TestLeadImageSources(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := &Probe{}
-		if _, err := analyzeProbeBody(p, []byte(body), "https://x.example/f", ""); err != nil {
+		if _, err := analyzeProbeBody(p, []byte(body), "https://x.example/f", ProbeRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		if got := leadImage(parsed.Items[0], "", "", "https://x.example/"); got == "" || p.First.LeadImage != got {

@@ -129,6 +129,7 @@ Only `url` is required.
 | `current_only`    | `true`                        | Shows only what the feed lists now, whatever its age. See below. |
 | `max_items`       | `5`                           | Most stories it may have on a page, and in that page's Atom feed. 0 is no limit. |
 | `atom`            | `"excerpt"`                   | What the Atom feeds carry of it: `none`, `title`, `excerpt`, or `full`. Only pages that have an Atom feed. |
+| `fields`          | `{ items = "events", ... }`   | Reads JSON that isn't a feed. See below. |
 | `exclude`         | `["sponsored"]`               | Drops stories with any of these in the title or text. |
 | `exclude_url`     | `["/sports/"]`                | Drops stories with any of these in the link. |
 | `include`         | `["peace river"]`             | Keeps only stories that match an `include` or `include_url`. |
@@ -163,6 +164,52 @@ current_only = true
   time. It is known by its link and title; if either changes, it is a new entry.
 - Its entries aren't merged as duplicates.
 - While the feed can't be fetched, its last entries stay. The health page says so.
+
+### JSON that isn't a feed
+
+Many public data services answer in JSON. `fields` names the parts that make an entry:
+
+```toml
+# Closed roads in B.C.'s Peace region, each with a link to its place on a map.
+[[feed]]
+url          = "https://api.open511.gov.bc.ca/events?area_id=drivebc.ca/8&status=ACTIVE&format=json"
+title        = "DriveBC: Peace"
+categories   = ["alerts"]
+current_only = true
+include      = ["(closed)"]
+
+[feed.fields]
+items = "events"
+id    = "id"
+title = "{roads.0.from} ({roads.0.state})"
+date  = "created"
+text  = "description"
+link  = [
+  "https://www.openstreetmap.org/?mlat={geography.coordinates.1}&mlon={geography.coordinates.0}#map=12/{geography.coordinates.1}/{geography.coordinates.0}",
+  "https://www.openstreetmap.org/?mlat={geography.coordinates.0.1}&mlon={geography.coordinates.0.0}#map=12/{geography.coordinates.0.1}/{geography.coordinates.0.0}",
+]
+```
+
+| Field   | What it does |
+| ------- | ------------ |
+| `items` | Where the list of entries is. Leave it out if the document is the list. |
+| `id`    | What identifies an entry. Without it, its link does, or its title and date. |
+| `title` | Required. |
+| `link`  | Values put into an address are escaped. |
+| `date`  | In any common form, or as seconds or milliseconds since 1970. `timezone` applies if it has none. |
+| `text`  | Plain or HTML. |
+
+- A dot goes a level down, and a number picks from a list, starting at 0:
+  `roads.0.name`.
+- With braces, several fields and your own text make one value.
+- In a list of patterns, the first with all its fields is used. Above, a point on the
+  map has one pair of coordinates and a stretch of road a list of them.
+- `include` and `exclude` match the finished title and text.
+- With `current_only`, an entry is known by its `id`, if you name one.
+
+Check it with `firehose test URL`, which uses the `fields` in your config. Anything more,
+such as calculations or combining sources, is for a program of your own that writes a
+feed for firehose to read.
 
 ### Keeping a feed to your region
 

@@ -93,7 +93,7 @@ func TestResolvePublishedTiers(t *testing.T) {
 		p := &Probe{}
 		body := `<rss version="2.0"><channel><title>T</title><item><title>X</title>` +
 			`<link>https://x.example/a</link>` + tc.body + `</item></channel></rss>`
-		if _, err := analyzeProbeBody(p, []byte(body), "https://x.example/feed", ""); err != nil {
+		if _, err := analyzeProbeBody(p, []byte(body), "https://x.example/feed", ProbeRequest{}); err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
 		if p.First == nil || p.First.PublishedTier != tc.tier {
@@ -111,7 +111,7 @@ func TestProbeDateStats(t *testing.T) {
 <item><title>D</title><link>https://x.example/d</link></item>
 </channel></rss>`
 	p := &Probe{}
-	if _, err := analyzeProbeBody(p, []byte(body), "https://x.example/feed", ""); err != nil {
+	if _, err := analyzeProbeBody(p, []byte(body), "https://x.example/feed", ProbeRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	if p.DatesFeed != 1 || p.DatesRescued != 1 || p.DatesUnparsed != 2 {

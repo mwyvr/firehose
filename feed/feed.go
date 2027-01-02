@@ -121,6 +121,7 @@ func (f *Fetcher) Run(ctx context.Context) error {
 	for _, fd := range due {
 		if fc, ok := confByURL[fd.URL]; ok {
 			fd.CurrentOnly = fc.CurrentOnly
+			fd.Fields = fc.Fields
 			fd.Exclude = fc.Exclude
 			fd.Include = fc.Include
 			fd.StripSelectors = fc.StripSelectors

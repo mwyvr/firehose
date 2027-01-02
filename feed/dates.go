@@ -13,6 +13,7 @@ import (
 var looseDateLayouts = []string{
 	"Mon, 2 January 2006 15:04:05", // Govstack
 	"2 January 2006 15:04:05",
+	"2006-01-02T15:04",
 }
 
 // zoned matches a date without a time that still names an offset.

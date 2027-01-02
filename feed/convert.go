@@ -38,7 +38,7 @@ func (f *Fetcher) convert(fd *firehose.Feed, base string, parsed *gofeed.Feed, n
 			skipped[why]++
 			continue
 		}
-		if fd.CurrentOnly {
+		if fd.CurrentOnly && (fd.Fields == nil || len(fd.Fields.ID) == 0) {
 			item.GUID = stateID(item, byGUID)
 		}
 		if i, dup := byGUID[item.GUID]; dup {

@@ -78,7 +78,7 @@ func (f *Fetcher) fetchOne(ctx context.Context, fd *firehose.Feed) (res result) 
 	}
 
 	body := &trackedReader{r: resp.Body}
-	parsed, err := parseFeed(io.LimitReader(body, maxBodyBytes))
+	parsed, err := parseDocument(io.LimitReader(body, maxBodyBytes), fd.Fields)
 	if err != nil {
 		if body.err != nil { // the transfer failed, not the document
 			return fail(downloadError(body.err))

@@ -70,7 +70,7 @@ func TestHighlightSkipsHugeBlocks(t *testing.T) {
 
 func TestProbeRejectsDatesAsFetchDoes(t *testing.T) {
 	next := time.Now().AddDate(1, 0, 0).Format(time.RFC1123Z)
-	p, err := analyzeProbeBody(&Probe{}, []byte(`<rss version="2.0"><channel><item><title>t</title><pubDate>`+next+`</pubDate></item></channel></rss>`), "https://x.example/", "")
+	p, err := analyzeProbeBody(&Probe{}, []byte(`<rss version="2.0"><channel><item><title>t</title><pubDate>`+next+`</pubDate></item></channel></rss>`), "https://x.example/", ProbeRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}

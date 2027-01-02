@@ -178,6 +178,11 @@ func (c *Config) Validate() error {
 		if orDefault(fc.MaxItems, 0) < 0 {
 			return Errorf(EINVALID, "feed %s: max_items must not be negative (0 means no limit)", PublicURL(fc.URL))
 		}
+		if fc.Fields != nil {
+			if err := fc.Fields.validate(); err != nil {
+				return Errorf(EINVALID, "feed %s: %s", PublicURL(fc.URL), err.Message)
+			}
+		}
 		if fc.FetchEvery < 0 {
 			return Errorf(EINVALID, "feed %s: fetch_every must not be negative, got %s", PublicURL(fc.URL), fc.FetchEvery.D())
 		}

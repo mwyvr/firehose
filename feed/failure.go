@@ -124,7 +124,10 @@ func downloadError(err error) *firehose.Error {
 
 // parseError explains a document of size bytes that is not a readable feed.
 func parseError(err error, size int64, contentType string) *firehose.Error {
+	var own *firehose.Error
 	switch {
+	case errors.As(err, &own):
+		return own
 	case size == 0:
 		return firehose.Errorf(firehose.EPARSE, "empty response")
 	case size >= maxBodyBytes:

@@ -4,6 +4,8 @@
 
 - `current_only` on a feed shows only what it lists now, for feeds of a state, such
   as power outages.
+- `fields` on a feed reads JSON that isn't a feed, by naming the parts that make an
+  entry. A link can lead to a map.
 
 ## v0.4.0:
 

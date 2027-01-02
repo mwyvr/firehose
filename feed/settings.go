@@ -58,9 +58,11 @@ func (f *Fetcher) settingsKey(fd *firehose.Feed) string {
 		Timezone    string
 		Typography  bool
 		Highlight   bool
+		Fields      *firehose.Fields `json:",omitempty"`
 	}{
 		fd.Exclude, fd.Include, fd.ExcludeURL, fd.IncludeURL, fd.StripSelectors,
 		fd.RewriteHost, fd.Timezone, f.cfg.Settings.Typography, f.cfg.Settings.Highlight,
+		fd.Fields,
 	})
 	selfTitled := fd.Title == "" // no title in config: use the feed's own
 	// A longer retention may admit entries skipped before.

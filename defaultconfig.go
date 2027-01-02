@@ -162,6 +162,9 @@ categories = ["example"]               # the sections it appears in; may be seve
 # user_agent      = "Mozilla/5.0 ..."
 # headers         = { "Accept-Language" = "en-CA" }  # extra request headers
 
+# JSON that isn't a feed: which of its fields hold what. See docs/config.md.
+# fields          = { items = "events", id = "id", title = "{kind}: {place.name}", link = "url", date = "created", text = "description" }
+
 # A local feed document, such as a scraper's: the full path after file://.
 # [[feed]]
 # url        = "file:///var/lib/hydrant/feeds/site.xml"
